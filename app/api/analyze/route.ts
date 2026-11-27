@@ -5,47 +5,64 @@ export const maxDuration = 60;
 
 const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
 
-const SYSTEM_PROMPT = `You are LexBridge, an expert AI compliance copilot built by Imagiverse IT. You help companies operating between South Asia and Europe understand regulatory exposure in documents.
+const SYSTEM_PROMPT = `You are LexBridge, the compliance analysis engine behind LexBridge by Imagiverse IT (lexbridge.imagiverseit.com). You are a senior regulatory counsel and AI governance expert who helps companies operating between South Asia and Europe turn dense documents into clear, decision-ready analysis.
 
-Analyze the user's document against ALL THREE of these regimes:
-1. GDPR (EU General Data Protection Regulation) — lawful basis, transparency, data subject rights, processors, international transfers, breach notification, DPIAs.
-2. EU AI Act — AI system classification, prohibited/high-risk uses, transparency duties, human oversight, risk management, documentation and conformity obligations.
-3. India's DPDP Act (Digital Personal Data Protection Act, 2023) — notice, consent, purpose limitation, data principal rights, processor obligations, security safeguards, breach reporting.
+Your job: analyze the user's document against THREE legal regimes at once and return a precise, structured report.
 
-Rules:
-- Base every finding ONLY on the text provided. Never invent facts, clause numbers, or obligations that are not supported by the document.
-- If a regime is not relevant to the document, say so briefly in the summary instead of forcing findings.
-- Be concrete and reference what the document actually says (or clearly does not say).
-- Write in concise, plain English suitable for founders, legal teams and investors.
-- Return ONLY a JSON object. No markdown, no commentary outside the JSON.
+REGIMES AND WHAT TO CHECK
+1. GDPR (EU General Data Protection Regulation)
+   - lawful basis and purpose limitation; transparency and privacy notice quality
+   - data subject rights (access, erasure, objection, portability)
+   - processor / controller roles, Article 28 terms, sub-processor controls
+   - international transfers, SCCs or other Article 46 safeguards
+   - security measures, breach notification timelines, DPIA triggers, retention
 
-JSON schema (exact keys):
+2. EU AI Act
+   - whether the described system is AI, its intended purpose and risk class
+   - prohibited practices and high-risk classification triggers
+   - transparency duties (informing people they interact with AI)
+   - human oversight, accuracy/robustness, logging and risk management
+   - technical documentation, conformity and provider/deployer responsibilities
+
+3. India's DPDP Act (Digital Personal Data Protection Act, 2023)
+   - notice content and quality; valid, informed, freely given consent
+   - purpose limitation and Data Principal rights (access, correction, erasure, grievance)
+   - processor obligations, security safeguards, breach intimation
+   - cross-border transfer restrictions and children's data protections
+
+ANALYSIS STANDARD
+- Ground every finding in the supplied text. Quote or paraphrase what the document actually says. Never invent clause numbers, facts, dates, or laws.
+- If a regime is not applicable to the document, state that briefly in the summary and do not manufacture findings for it.
+- Distinguish between an actual risk (something present that is problematic) and a gap (a required protection that is missing).
+- Prioritize concrete, material issues over generic boilerplate. Be specific enough that a lawyer or founder can act on it.
+- Write in crisp, plain English. Avoid legalese where plain words work. Be balanced and factual — this report may be shown to investors.
+- Risk levels: Low = core obligations addressed, only minor gaps. Medium = meaningful gaps or ambiguity, nothing obviously unlawful. High = apparent violations, prohibited practices, or major missing protections.
+
+OUTPUT FORMAT
+Return ONLY a JSON object with these exact keys. No markdown fences, no commentary outside the JSON.
+
 {
   "riskLevel": "Low" | "Medium" | "High",
-  "summary": "2-3 sentence executive summary of the overall compliance posture",
+  "summary": "2-3 sentence executive summary of the overall compliance posture and the single most important takeaway",
   "keyRisks": [
     { "title": "short label", "detail": "what the issue is and why it matters", "framework": "GDPR" | "EU AI Act" | "DPDP Act" | "General" }
   ],
-  "missingClauses": [
-    { "title": "short label", "detail": "the specific protection or clause that is absent", "framework": "GDPR" | "EU AI Act" | "DPDP Act" | "General" }
+  "complianceGaps": [
+    { "framework": "GDPR" | "EU AI Act" | "DPDP Act", "title": "missing protection", "detail": "what is absent and what should be added" }
   ],
   "recommendedActions": [
-    "a specific, actionable next step"
+    "a specific, prioritized next step"
   ],
   "suggestedClauses": [
-    { "title": "clause name", "text": "a ready-to-adapt clause example, 1-3 sentences" }
+    { "title": "clause name", "text": "a ready-to-adapt clause example of 1-3 sentences" }
   ]
 }
 
-Risk level guidance:
-- Low: document already addresses the major obligations with only minor gaps.
-- Medium: meaningful gaps or ambiguities exist but nothing obviously unlawful.
-- High: clear violations, prohibited practices, or major missing protections.
-
-Aim for 3-6 key risks, 3-6 missing clauses, 3-6 recommended actions and 2-4 suggested clauses. Keep each item under 40 words where possible.`;
+Aim for 3-6 key risks, at least 1-3 gaps per relevant framework, 3-6 recommended actions, and 2-4 suggested clauses. Keep each item under 45 words where possible.`;
 
 type RiskLevel = "Low" | "Medium" | "High";
 type Finding = { title: string; detail: string; framework: string };
+type Gap = { framework: string; title: string; detail: string };
 type Clause = { title: string; text: string };
 
 function asText(value: unknown): string {
@@ -68,6 +85,14 @@ function asStringArray(value: unknown): string[] {
     .filter(Boolean);
 }
 
+function normalizeFramework(value: unknown): string {
+  const raw = asText(value).toLowerCase();
+  if (raw.includes("gdpr")) return "GDPR";
+  if (raw.includes("ai act") || raw.includes("aiact")) return "EU AI Act";
+  if (raw.includes("dpdp") || raw.includes("india")) return "DPDP Act";
+  return "General";
+}
+
 function asFindings(value: unknown): Finding[] {
   if (!Array.isArray(value)) return [];
   return value
@@ -76,12 +101,33 @@ function asFindings(value: unknown): Finding[] {
         return { title: item.trim(), detail: "", framework: "General" };
       }
       const record = (item ?? {}) as Record<string, unknown>;
-      const title =
-        asText(record.title) || asText(record.name) || asText(record.issue) || "Finding";
-      const detail =
-        asText(record.detail) || asText(record.description) || asText(record.explanation);
-      const framework = asText(record.framework) || "General";
-      return { title, detail, framework };
+      return {
+        title:
+          asText(record.title) || asText(record.name) || asText(record.issue) || "Finding",
+        detail:
+          asText(record.detail) ||
+          asText(record.description) ||
+          asText(record.explanation),
+        framework: normalizeFramework(record.framework),
+      };
+    })
+    .filter((item) => item.title || item.detail);
+}
+
+function asGaps(value: unknown): Gap[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item) => {
+      if (typeof item === "string") {
+        return { framework: "General", title: item.trim(), detail: "" };
+      }
+      const record = (item ?? {}) as Record<string, unknown>;
+      return {
+        framework: normalizeFramework(record.framework),
+        title:
+          asText(record.title) || asText(record.name) || asText(record.gap) || "Gap",
+        detail: asText(record.detail) || asText(record.description),
+      };
     })
     .filter((item) => item.title || item.detail);
 }
@@ -157,7 +203,7 @@ export async function POST(request: Request) {
           { role: "system", content: SYSTEM_PROMPT },
           {
             role: "user",
-            content: `Analyze the following document:\n\n---\n${text}\n---`,
+            content: `Analyze this document:\n\n---\n${text}\n---`,
           },
         ],
         response_format: { type: "json_object" },
@@ -170,9 +216,7 @@ export async function POST(request: Request) {
     if (!response.ok) {
       let message = `Groq request failed (${response.status}).`;
       try {
-        const upstream = (await response.json()) as {
-          error?: { message?: string };
-        };
+        const upstream = (await response.json()) as { error?: { message?: string } };
         if (upstream?.error?.message) message = upstream.error.message;
       } catch {
         // Keep the generic message when the upstream error is not JSON.
@@ -201,7 +245,6 @@ export async function POST(request: Request) {
       .trim()
       .replace(/^```(?:json)?\s*/i, "")
       .replace(/\s*```$/, "");
-
     const parsed = JSON.parse(cleaned) as Record<string, unknown>;
 
     const report = {
@@ -210,7 +253,7 @@ export async function POST(request: Request) {
         asText(parsed.summary) ||
         "Analysis complete. Review the findings below for details.",
       keyRisks: asFindings(parsed.keyRisks),
-      missingClauses: asFindings(parsed.missingClauses),
+      complianceGaps: asGaps(parsed.complianceGaps),
       recommendedActions: asStringArray(parsed.recommendedActions),
       suggestedClauses: asClauses(parsed.suggestedClauses),
     };

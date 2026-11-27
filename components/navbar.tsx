@@ -9,6 +9,8 @@ const links = [
   { href: "/#features", label: "Features" },
   { href: "/#audience", label: "Who it's for" },
   { href: "/#how-it-works", label: "How it works" },
+  { href: "/pricing", label: "Pricing" },
+  { href: "/about", label: "About" },
 ];
 
 export function Navbar() {
@@ -19,7 +21,7 @@ export function Navbar() {
       <div className="container-page flex h-16 items-center justify-between gap-6 md:h-20">
         <Brand />
 
-        <nav aria-label="Main navigation" className="hidden items-center gap-8 md:flex">
+        <nav aria-label="Main navigation" className="hidden items-center gap-5 md:flex lg:gap-8">
           {links.map((link) => (
             <Link
               key={link.href}

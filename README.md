@@ -4,11 +4,15 @@ AI Compliance Copilot for South Asia ↔ Europe.
 
 A premium, responsive AI compliance copilot built by **Imagiverse IT** with Next.js 15 (App Router), TypeScript, and Tailwind CSS.
 
+**Live domain:** https://lexbridge.imagiverseit.com
+
 ## What's inside
 
 - **Landing page** (`/`) — hero with an illustrative compliance dashboard, Features, Who it's for, How it works, and a final CTA.
 - **Live demo** (`/demo`) — paste a contract, privacy policy, or AI system description and get a structured compliance report covering GDPR, the EU AI Act, and India's DPDP Act.
 - **API route** (`POST /api/analyze`) — calls the Groq API server-side using `GROQ_API_KEY`; the key never reaches the browser.
+- **Pricing** (`/pricing`) — freemium Free / Pro / Enterprise plans with FAQ.
+- **About** (`/about`) — mission and the Imagiverse IT story.
 - Dark navy theme with cyan/indigo accents, responsive layouts, accessible navigation, and SEO metadata.
 
 ## Getting started
@@ -46,10 +50,13 @@ app/
   globals.css         # Tailwind layers and shared styles
   icon.svg            # Brand favicon
   demo/page.tsx       # Live investor demo page
+  pricing/page.tsx    # Freemium pricing plans
+  about/page.tsx      # Mission and company page
   api/analyze/route.ts# Groq-powered analysis endpoint
 components/
   brand.tsx           # Logo mark and wordmark (+ "A product by Imagiverse IT")
   navbar.tsx          # Sticky navbar with mobile navigation
+  site-footer.tsx     # Shared footer with product/company links
   compliance-demo.tsx # Client-side analyzer UI and report cards
 .env.example          # Environment variable template
 ```
@@ -60,7 +67,7 @@ components/
 | --- | --- | --- |
 | `GROQ_API_KEY` | Yes (for `/demo`) | Groq API key from [console.groq.com/keys](https://console.groq.com/keys). Used only on the server. |
 | `GROQ_MODEL` | No | Groq model override. Defaults to `llama-3.3-70b-versatile`. |
-| `NEXT_PUBLIC_SITE_URL` | No | Canonical URL used for metadata. Defaults to `https://lexbridge.ai`. |
+| `NEXT_PUBLIC_SITE_URL` | No | Canonical URL used for metadata. Defaults to `https://lexbridge.imagiverseit.com`. |
 
 In Vercel, add `GROQ_API_KEY` under **Project → Settings → Environment Variables** and redeploy. Without it, the demo shows a clear configuration error instead of failing silently.
 
@@ -70,6 +77,8 @@ In Vercel, add `GROQ_API_KEY` under **Project → Settings → Environment Varia
 - Framework preset: **Next.js**.
 - **Root Directory: leave it empty (or set to `.`)**. `app/` and `package.json` are at the repository root. Pointing Vercel at a subfolder such as `lexbridge` causes 404s.
 - Build command: `next build` (default). Output directory: default.
+- Custom domain: `lexbridge.imagiverseit.com` (DNS via `cname.vercel-dns.com`).
+- Add `GROQ_API_KEY` to environment variables, then redeploy.
 - Redeploy after changing project settings.
 
 ## Running in Termux

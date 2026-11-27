@@ -19,7 +19,9 @@ const description =
   "AI-powered compliance copilot for GDPR, EU AI Act and India’s DPDP Act";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://lexbridge.ai"),
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL ?? "https://lexbridge.imagiverseit.com",
+  ),
   title,
   description,
   keywords: [
@@ -32,6 +34,7 @@ export const metadata: Metadata = {
     "contract analysis",
     "cross-border data transfers",
     "legal tech",
+    "Imagiverse IT",
   ],
   applicationName: "LexBridge",
   authors: [{ name: "Imagiverse IT" }],

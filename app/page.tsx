@@ -12,11 +12,12 @@ import {
   Globe2,
   Landmark,
   ScanSearch,
+  ShieldCheck,
   Sparkles,
   type LucideIcon,
 } from "lucide-react";
 import { Navbar } from "@/components/navbar";
-import { Brand } from "@/components/brand";
+import { SiteFooter } from "@/components/site-footer";
 
 const features: { icon: LucideIcon; title: string; description: string }[] = [
   {
@@ -41,7 +42,7 @@ const features: { icon: LucideIcon; title: string; description: string }[] = [
     icon: ScanSearch,
     title: "Explainable risk scoring",
     description:
-      "Every finding comes with a score, a citation, and a reason — so legal and engineering teams can act.",
+      "Every finding comes with a reason, a framework, and a concrete next step — not a black-box answer.",
   },
   {
     icon: ClipboardCheck,
@@ -122,7 +123,7 @@ const steps = [
     number: "01",
     title: "Upload or connect",
     description:
-      "Drop in a contract, DPA, or policy — or connect your data sources. No configuration or legal jargon required.",
+      "Paste a contract, privacy policy, or AI system description into the demo — no setup or legal jargon required.",
   },
   {
     number: "02",
@@ -136,6 +137,12 @@ const steps = [
     description:
       "Get a prioritized action plan and an audit-ready report you can share with legal, product, and investors.",
   },
+];
+
+const proofPoints = [
+  { value: "3", label: "regulatory regimes in one view" },
+  { value: "< 60s", label: "from document to structured report" },
+  { value: "1", label: "clear action plan for every finding" },
 ];
 
 function DashboardPreview() {
@@ -184,7 +191,14 @@ function DashboardPreview() {
                     <stop offset="100%" stopColor="#818CF8" />
                   </linearGradient>
                 </defs>
-                <circle cx="50" cy="50" r="42" fill="none" stroke="rgba(148,163,184,0.14)" strokeWidth="8" />
+                <circle
+                  cx="50"
+                  cy="50"
+                  r="42"
+                  fill="none"
+                  stroke="rgba(148,163,184,0.14)"
+                  strokeWidth="8"
+                />
                 <circle
                   cx="50"
                   cy="50"
@@ -199,7 +213,9 @@ function DashboardPreview() {
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
                 <span className="font-display text-2xl font-bold text-white">92</span>
-                <span className="text-[9px] uppercase tracking-wider text-slate-500">score</span>
+                <span className="text-[9px] uppercase tracking-wider text-slate-500">
+                  score
+                </span>
               </div>
             </div>
             <div>
@@ -219,9 +235,13 @@ function DashboardPreview() {
                 <div className="flex items-center gap-2.5">
                   <span className={`h-2 w-2 rounded-full ${regime.dot}`} />
                   <span className="text-xs font-semibold text-slate-200">{regime.name}</span>
-                  <span className="hidden text-[11px] text-slate-500 sm:inline">{regime.detail}</span>
+                  <span className="hidden text-[11px] text-slate-500 sm:inline">
+                    {regime.detail}
+                  </span>
                 </div>
-                <span className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${regime.tone}`}>
+                <span
+                  className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${regime.tone}`}
+                >
                   {regime.status}
                 </span>
               </div>
@@ -258,83 +278,13 @@ function DashboardPreview() {
   );
 }
 
-function Footer() {
-  const columns = [
-    {
-      title: "Platform",
-      links: [
-        { href: "/#features", label: "Features" },
-        { href: "/#audience", label: "Who it's for" },
-        { href: "/#how-it-works", label: "How it works" },
-        { href: "/demo", label: "Live demo" },
-      ],
-    },
-    {
-      title: "Frameworks",
-      links: [
-        { href: "/#features", label: "GDPR" },
-        { href: "/#features", label: "EU AI Act" },
-        { href: "/#features", label: "India’s DPDP Act" },
-      ],
-    },
-  ];
-
-  return (
-    <footer className="border-t border-white/[0.06] bg-ink-950">
-      <div className="container-page py-14">
-        <div className="flex flex-col justify-between gap-10 md:flex-row">
-          <div className="max-w-sm">
-            <Brand />
-            <p className="mt-4 text-sm leading-relaxed text-slate-400">
-              AI Compliance Copilot for South Asia ↔ Europe.
-            </p>
-            <p className="mt-2 text-xs text-slate-500">
-              Contracts, AI systems, and data transfers — analyzed in seconds.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-10 sm:gap-16">
-            {columns.map((column) => (
-              <div key={column.title}>
-                <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-300">
-                  {column.title}
-                </h2>
-                <ul className="mt-5 space-y-3">
-                  {column.links.map((link) => (
-                    <li key={link.label}>
-                      <Link
-                        href={link.href}
-                        className="text-sm text-slate-400 transition-colors hover:text-accent"
-                      >
-                        {link.label}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="mt-12 flex flex-col gap-3 border-t border-white/[0.06] pt-6 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-          <span>
-            © {new Date().getFullYear()} LexBridge · A product by Imagiverse IT.
-            All rights reserved.
-          </span>
-          <span>Built for South Asia ↔ Europe</span>
-        </div>
-      </div>
-    </footer>
-  );
-}
-
 export default function Home() {
   return (
     <div className="min-h-screen bg-ink-950 font-sans">
       <Navbar />
 
       <main>
-        <section className="relative overflow-hidden pb-24 pt-14 sm:pt-20 lg:pb-32 lg:pt-24">
+        <section className="relative overflow-hidden pb-20 pt-14 sm:pt-20 lg:pb-28 lg:pt-24">
           <div aria-hidden="true" className="grid-overlay pointer-events-none absolute inset-0" />
           <div
             aria-hidden="true"
@@ -347,9 +297,9 @@ export default function Home() {
 
           <div className="container-page relative grid items-center gap-16 lg:grid-cols-[1.05fr_0.95fr] lg:gap-12">
             <div className="max-w-2xl animate-fade-up">
-              <span className="inline-flex items-center gap-2 rounded-full border border-accent/20 bg-accent/[0.07] px-3 py-1.5 text-xs font-medium text-accent">
+              <span className="inline-flex flex-wrap items-center gap-2 rounded-full border border-accent/20 bg-accent/[0.07] px-3 py-1.5 text-xs font-medium text-accent">
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                Built for cross-border teams
+                A product by Imagiverse IT
                 <span className="text-slate-600">·</span>
                 Private preview
               </span>
@@ -387,6 +337,19 @@ export default function Home() {
 
             <div aria-label="Illustrative LexBridge compliance analysis dashboard">
               <DashboardPreview />
+            </div>
+          </div>
+
+          <div className="container-page relative mt-16">
+            <div className="grid gap-4 border-t border-white/[0.06] pt-8 sm:grid-cols-3">
+              {proofPoints.map((point) => (
+                <div key={point.label} className="flex items-baseline gap-3">
+                  <span className="font-display text-2xl font-bold text-white">
+                    {point.value}
+                  </span>
+                  <span className="text-xs leading-snug text-slate-500">{point.label}</span>
+                </div>
+              ))}
             </div>
           </div>
         </section>
@@ -536,18 +499,25 @@ export default function Home() {
                   className="pointer-events-none absolute left-1/2 top-full h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent/10 blur-3xl"
                 />
                 <div className="relative mx-auto max-w-2xl">
-                  <span className="eyebrow">Private investor preview</span>
-                  <h2 className="heading-2 mt-4">
+                  <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px] font-medium text-slate-300">
+                    <ShieldCheck className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                    A product by Imagiverse IT
+                  </span>
+                  <h2 className="heading-2 mt-5">
                     Compliance shouldn&apos;t slow down your next market
                   </h2>
                   <p className="mt-4 text-base leading-relaxed text-slate-400">
                     See how LexBridge turns two complex regulatory regimes into one
                     clear path forward.
                   </p>
-                  <div className="mt-8 flex justify-center">
+                  <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
                     <Link href="/demo" className="btn-primary">
                       Try Live Demo
                       <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                    </Link>
+                    <Link href="/pricing" className="btn-secondary">
+                      View pricing
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </Link>
                   </div>
                 </div>
@@ -557,7 +527,7 @@ export default function Home() {
         </section>
       </main>
 
-      <Footer />
+      <SiteFooter />
     </div>
   );
 }
