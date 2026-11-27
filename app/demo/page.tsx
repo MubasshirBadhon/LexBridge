@@ -4,9 +4,9 @@ import { ArrowLeft, Clock3, Sparkles } from "lucide-react";
 import { Brand } from "@/components/brand";
 
 export const metadata: Metadata = {
-  title: "Demo Preview | LexBridge",
+  title: "Live Demo – Coming Soon | LexBridge",
   description:
-    "The LexBridge live demo is in private investor preview. Come back soon.",
+    "Live Demo – Coming Soon (Investor Preview). LexBridge is in private preview with early access for investors and design partners.",
   alternates: {
     canonical: "/demo",
   },
@@ -14,11 +14,8 @@ export const metadata: Metadata = {
 
 export default function DemoPage() {
   return (
-    <div className="relative flex min-h-screen flex-col overflow-hidden bg-ink-950">
-      <div
-        aria-hidden="true"
-        className="grid-overlay pointer-events-none absolute inset-0"
-      />
+    <div className="relative flex min-h-screen flex-col overflow-hidden bg-ink-950 font-sans">
+      <div aria-hidden="true" className="grid-overlay pointer-events-none absolute inset-0" />
       <div
         aria-hidden="true"
         className="pointer-events-none absolute left-1/2 top-[-22rem] h-[38rem] w-[38rem] -translate-x-1/2 rounded-full bg-accent/10 blur-[130px]"
@@ -48,7 +45,7 @@ export default function DemoPage() {
             </div>
 
             <h1 className="mt-7 font-display text-3xl font-bold leading-tight tracking-tight text-white sm:text-4xl">
-              Demo coming soon – Investor Preview
+              Live Demo – Coming Soon (Investor Preview)
             </h1>
 
             <p className="mx-auto mt-5 max-w-md text-sm leading-relaxed text-slate-400 sm:text-base">

@@ -16,7 +16,7 @@ const spaceGrotesk = Space_Grotesk({
 
 const title = "LexBridge – AI Compliance for South Asia & Europe";
 const description =
-  "Instant AI-powered analysis of contracts, AI systems, and data transfers for GDPR, EU AI Act, and India’s DPDP Act.";
+  "AI-powered compliance copilot for GDPR, EU AI Act and India’s DPDP Act";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://lexbridge.ai"),

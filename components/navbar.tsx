@@ -5,13 +5,13 @@ import Link from "next/link";
 import { ArrowUpRight, Menu, X } from "lucide-react";
 import { Brand } from "./brand";
 
-const navigation = [
+const links = [
   { href: "/#features", label: "Features" },
   { href: "/#audience", label: "Who it's for" },
   { href: "/#how-it-works", label: "How it works" },
 ];
 
-export function SiteHeader() {
+export function Navbar() {
   const [open, setOpen] = useState(false);
 
   return (
@@ -20,30 +20,28 @@ export function SiteHeader() {
         <Brand />
 
         <nav aria-label="Main navigation" className="hidden items-center gap-8 md:flex">
-          {navigation.map((item) => (
+          {links.map((link) => (
             <Link
-              key={item.href}
-              href={item.href}
+              key={link.href}
+              href={link.href}
               className="text-sm font-medium text-slate-400 transition-colors hover:text-white"
             >
-              {item.label}
+              {link.label}
             </Link>
           ))}
         </nav>
 
-        <div className="hidden md:block">
-          <Link href="/demo" className="btn-primary !px-4 !py-2.5">
-            Try Live Demo
-            <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
-        </div>
+        <Link href="/demo" className="btn-primary hidden !px-4 !py-2.5 md:inline-flex">
+          Try Live Demo
+          <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
 
         <button
           type="button"
           onClick={() => setOpen((value) => !value)}
           aria-expanded={open}
-          aria-controls="mobile-navigation"
-          aria-label={open ? "Close navigation" : "Open navigation"}
+          aria-controls="mobile-menu"
+          aria-label={open ? "Close menu" : "Open menu"}
           className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] text-slate-200 transition-colors hover:bg-white/[0.08] md:hidden"
         >
           {open ? (
@@ -56,18 +54,18 @@ export function SiteHeader() {
 
       {open && (
         <div
-          id="mobile-navigation"
+          id="mobile-menu"
           className="border-t border-white/[0.06] bg-ink-900/95 px-5 py-4 backdrop-blur-xl sm:px-8 md:hidden"
         >
           <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
-            {navigation.map((item) => (
+            {links.map((link) => (
               <Link
-                key={item.href}
-                href={item.href}
+                key={link.href}
+                href={link.href}
                 onClick={() => setOpen(false)}
                 className="rounded-lg px-2 py-3 text-sm font-medium text-slate-300 transition-colors hover:bg-white/5 hover:text-white"
               >
-                {item.label}
+                {link.label}
               </Link>
             ))}
             <Link

@@ -37,24 +37,26 @@ Open [http://localhost:3000](http://localhost:3000).
 ```
 app/
   layout.tsx          # Root layout, fonts, global metadata
-  page.tsx            # Landing page
+  page.tsx            # Landing page (homepage)
   globals.css         # Tailwind layers and shared styles
   icon.svg            # Brand favicon
-  demo/page.tsx       # Investor preview placeholder
+  demo/page.tsx       # "Live Demo – Coming Soon (Investor Preview)"
 components/
   brand.tsx           # Logo mark and wordmark
-  site-header.tsx     # Sticky header with mobile navigation
-  hero.tsx            # Hero + product dashboard illustration
-  features.tsx        # Feature grid
-  audience.tsx        # South Asian and European audiences
-  how-it-works.tsx    # Three-step workflow
-  cta.tsx             # Closing call to action
-  site-footer.tsx     # Footer
+  navbar.tsx          # Sticky navbar with mobile navigation
 ```
 
 ## Configuration
 
 Set `NEXT_PUBLIC_SITE_URL` to your deployed domain to generate correct canonical and Open Graph URLs. It defaults to `https://lexbridge.ai`.
+
+## Deploying on Vercel
+
+- Import repository `MubasshirBadhon/LexBridge`.
+- Framework preset: **Next.js**.
+- **Root Directory: leave it empty (or set to `.`)**. `app/` and `package.json` are at the repository root. Pointing Vercel at a subfolder such as `lexbridge` causes 404s.
+- Build command: `next build` (default). Output directory: default.
+- Redeploy after changing project settings.
 
 ## Running in Termux
 
