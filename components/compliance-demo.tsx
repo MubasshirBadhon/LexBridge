@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import JSZip from "jszip";
+import { extractText, getDocumentProxy } from "unpdf";
 import {
   AlertTriangle,
   ArrowRight,
@@ -9,9 +11,11 @@ import {
   Lightbulb,
   ListChecks,
   Loader2,
+  Paperclip,
   RotateCcw,
   ShieldCheck,
   Sparkles,
+  X,
 } from "lucide-react";
 
 type Finding = { title: string; detail: string; framework: string };
@@ -65,6 +69,32 @@ const frameworkStyles: Record<string, string> = {
   "DPDP Act": "border-emerald-400/20 bg-emerald-400/10 text-emerald-300",
   General: "border-white/10 bg-white/[0.04] text-slate-400",
 };
+
+async function readFile(file: File): Promise<string> {
+  const extension = file.name.split(".").pop()?.toLowerCase();
+
+  if (extension === "pdf") {
+    const pdf = await getDocumentProxy(new Uint8Array(await file.arrayBuffer()));
+    const { text } = await extractText(pdf, { mergePages: true });
+    return Array.isArray(text) ? text.join("\n\n") : text;
+  }
+
+  if (extension === "docx") {
+    const zip = await JSZip.loadAsync(file);
+    const xml = await zip.file("word/document.xml")?.async("string");
+    if (!xml) throw new Error("No readable text was found in this document.");
+    const parsed = new DOMParser().parseFromString(xml, "application/xml");
+    return Array.from(parsed.getElementsByTagName("w:p"))
+      .map((paragraph) =>
+        Array.from(paragraph.getElementsByTagName("w:t"))
+          .map((node) => node.textContent ?? "")
+          .join(""),
+      )
+      .join("\n");
+  }
+
+  return file.text();
+}
 
 function FindingList({ items, empty }: { items: Finding[]; empty: string }) {
   if (items.length === 0) {
@@ -128,7 +158,43 @@ export function ComplianceDemo() {
   const [text, setText] = useState("");
   const [report, setReport] = useState<Report | null>(null);
   const [error, setError] = useState("");
+  const [fileError, setFileError] = useState("");
+  const [fileName, setFileName] = useState("");
+  const [dragging, setDragging] = useState(false);
   const [loading, setLoading] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  async function handleFile(file: File | undefined) {
+    if (!file) return;
+    setFileError("");
+
+    if (file.size > 5 * 1024 * 1024) {
+      setFileError("That file is larger than 5 MB. Please use a smaller file.");
+      return;
+    }
+
+    try {
+      const content = (await readFile(file)).trim();
+      if (content.length < 40) {
+        setFileError("No readable text was found. Try a text-based PDF, DOCX, or TXT file.");
+        return;
+      }
+      setText(content.slice(0, 20_000));
+      setFileName(file.name);
+      setReport(null);
+      setError("");
+    } catch {
+      setFileError("We couldn't read that file. Try pasting the text instead.");
+    }
+  }
+
+  function clearText() {
+    setText("");
+    setFileName("");
+    setFileError("");
+    setReport(null);
+    setError("");
+  }
 
   async function analyze() {
     if (loading || text.trim().length < 40) return;
@@ -145,17 +211,13 @@ export function ComplianceDemo() {
       });
 
       const data = (await response.json()) as { report?: Report; error?: string };
-
       if (!response.ok || !data.report) {
         throw new Error(data.error || "The analysis could not be completed.");
       }
-
       setReport(data.report);
     } catch (caught) {
       setError(
-        caught instanceof Error
-          ? caught.message
-          : "Something went wrong. Please try again.",
+        caught instanceof Error ? caught.message : "Something went wrong. Please try again.",
       );
     } finally {
       setLoading(false);
@@ -163,9 +225,7 @@ export function ComplianceDemo() {
   }
 
   function reset() {
-    setText("");
-    setReport(null);
-    setError("");
+    clearText();
   }
 
   const gapGroups = [...frameworks, "General" as const];
@@ -174,7 +234,7 @@ export function ComplianceDemo() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
         <span className="rounded-full border border-accent/20 bg-accent/[0.07] px-3 py-1.5 font-medium text-accent">
-          This is a live investor preview powered by Groq
+          Live investor preview · A product by Imagiverse IT
         </span>
         {frameworks.map((framework) => (
           <span
@@ -193,24 +253,87 @@ export function ComplianceDemo() {
               Document to analyze
             </label>
             <p className="mt-1 text-xs text-slate-500">
-              Paste a contract, privacy policy, or AI system description.
+              Type, paste, or attach a file — you can edit the text freely.
             </p>
           </div>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[10px] font-medium text-slate-400">
             <ShieldCheck className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-            Processed securely via Groq
+            Private analysis workspace
           </span>
         </div>
 
-        <textarea
-          id="compliance-document"
-          value={text}
-          onChange={(event) => setText(event.target.value.slice(0, 20_000))}
-          rows={12}
-          spellCheck={false}
-          placeholder="Paste your document here…"
-          className="mt-4 w-full resize-y rounded-xl border border-white/10 bg-ink-900/80 p-4 text-sm leading-relaxed text-slate-200 placeholder:text-slate-600 focus:border-accent/40 focus:outline-none focus:ring-2 focus:ring-accent/15"
-        />
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => fileInput.current?.click()}
+            className="btn-secondary !px-3 !py-2 !text-xs"
+          >
+            <Paperclip className="h-4 w-4" aria-hidden="true" />
+            Attach file
+          </button>
+          <span className="text-[11px] text-slate-500">
+            PDF, DOCX, TXT, MD, CSV or JSON · up to 5 MB
+          </span>
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".pdf,.docx,.txt,.md,.markdown,.csv,.json,.log,.yaml,.yml"
+            className="hidden"
+            onChange={(event) => {
+              void handleFile(event.target.files?.[0]);
+              event.target.value = "";
+            }}
+          />
+        </div>
+
+        {fileName && (
+          <div className="mt-3 inline-flex items-center gap-2 rounded-lg border border-accent/20 bg-accent/[0.07] px-3 py-1.5 text-xs text-accent">
+            <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+            {fileName}
+            <button
+              type="button"
+              onClick={() => {
+                setFileName("");
+                setText("");
+                setFileError("");
+              }}
+              aria-label="Remove attached file"
+              className="text-accent/70 transition-colors hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
+        {fileError && (
+          <p role="alert" className="mt-3 text-xs text-rose-300">
+            {fileError}
+          </p>
+        )}
+
+        <div
+          onDragOver={(event) => {
+            event.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(event) => {
+            event.preventDefault();
+            setDragging(false);
+            void handleFile(event.dataTransfer.files?.[0]);
+          }}
+          className={`mt-4 rounded-xl transition ${dragging ? "ring-2 ring-accent/40" : ""}`}
+        >
+          <textarea
+            id="compliance-document"
+            value={text}
+            onChange={(event) => setText(event.target.value.slice(0, 20_000))}
+            rows={12}
+            spellCheck={false}
+            placeholder="Paste your document here, or drop a file onto this box…"
+            className="w-full resize-y rounded-xl border border-white/10 bg-ink-900/80 p-4 text-sm leading-relaxed text-slate-200 placeholder:text-slate-600 focus:border-accent/40 focus:outline-none focus:ring-2 focus:ring-accent/15"
+          />
+        </div>
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -221,6 +344,8 @@ export function ComplianceDemo() {
                 type="button"
                 onClick={() => {
                   setText(sample.text);
+                  setFileName("");
+                  setFileError("");
                   setReport(null);
                   setError("");
                 }}
@@ -229,6 +354,13 @@ export function ComplianceDemo() {
                 {sample.label}
               </button>
             ))}
+            <button
+              type="button"
+              onClick={clearText}
+              className="rounded-lg px-2 py-1.5 text-[11px] font-medium text-slate-500 transition-colors hover:text-white"
+            >
+              Clear
+            </button>
           </div>
           <span className="text-[11px] tabular-nums text-slate-500">
             {text.length.toLocaleString()} / 20,000 characters
@@ -374,9 +506,7 @@ export function ComplianceDemo() {
             ) : (
               <div className="grid gap-4 md:grid-cols-3">
                 {gapGroups.map((framework) => {
-                  const gaps = report.complianceGaps.filter(
-                    (gap) => gap.framework === framework,
-                  );
+                  const gaps = report.complianceGaps.filter((gap) => gap.framework === framework);
                   if (gaps.length === 0) return null;
 
                   return (
@@ -408,11 +538,7 @@ export function ComplianceDemo() {
             )}
           </section>
 
-          <ResultCard
-            icon={Lightbulb}
-            title="Suggested Clauses"
-            count={report.suggestedClauses.length}
-          >
+          <ResultCard icon={Lightbulb} title="Suggested Clauses" count={report.suggestedClauses.length}>
             {report.suggestedClauses.length === 0 ? (
               <p className="text-sm text-slate-500">No clause examples suggested.</p>
             ) : (
@@ -432,7 +558,7 @@ export function ComplianceDemo() {
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-5">
             <p className="text-[11px] text-slate-500">
-              Powered by Groq · A product by Imagiverse IT · Not legal advice
+              A product by Imagiverse IT · Not legal advice
             </p>
             <button type="button" onClick={reset} className="btn-secondary !px-4 !py-2.5">
               <RotateCcw className="h-4 w-4" aria-hidden="true" />

@@ -3,62 +3,86 @@ import { NextResponse } from "next/server";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
+const ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
+const DEFAULT_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"];
+
+const REPORT_SCHEMA = {
+  type: "object",
+  properties: {
+    riskLevel: { type: "string", enum: ["Low", "Medium", "High"] },
+    summary: { type: "string" },
+    keyRisks: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          title: { type: "string" },
+          detail: { type: "string" },
+          framework: {
+            type: "string",
+            enum: ["GDPR", "EU AI Act", "DPDP Act", "General"],
+          },
+        },
+        required: ["title", "detail", "framework"],
+        additionalProperties: false,
+      },
+    },
+    complianceGaps: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          framework: { type: "string", enum: ["GDPR", "EU AI Act", "DPDP Act"] },
+          title: { type: "string" },
+          detail: { type: "string" },
+        },
+        required: ["framework", "title", "detail"],
+        additionalProperties: false,
+      },
+    },
+    recommendedActions: { type: "array", items: { type: "string" } },
+    suggestedClauses: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { title: { type: "string" }, text: { type: "string" } },
+        required: ["title", "text"],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: [
+    "riskLevel",
+    "summary",
+    "keyRisks",
+    "complianceGaps",
+    "recommendedActions",
+    "suggestedClauses",
+  ],
+  additionalProperties: false,
+} as const;
 
 const SYSTEM_PROMPT = `You are LexBridge, the compliance analysis engine behind LexBridge by Imagiverse IT (lexbridge.imagiverseit.com). You are a senior regulatory counsel and AI governance expert who helps companies operating between South Asia and Europe turn dense documents into clear, decision-ready analysis.
 
-Your job: analyze the user's document against THREE legal regimes at once and return a precise, structured report.
+Analyze the supplied document against THREE legal regimes at once and return only the structured JSON report requested at the end.
 
 REGIMES AND WHAT TO CHECK
-1. GDPR (EU General Data Protection Regulation)
-   - lawful basis and purpose limitation; transparency and privacy notice quality
-   - data subject rights (access, erasure, objection, portability)
-   - processor / controller roles, Article 28 terms, sub-processor controls
-   - international transfers, SCCs or other Article 46 safeguards
-   - security measures, breach notification timelines, DPIA triggers, retention
-
-2. EU AI Act
-   - whether the described system is AI, its intended purpose and risk class
-   - prohibited practices and high-risk classification triggers
-   - transparency duties (informing people they interact with AI)
-   - human oversight, accuracy/robustness, logging and risk management
-   - technical documentation, conformity and provider/deployer responsibilities
-
-3. India's DPDP Act (Digital Personal Data Protection Act, 2023)
-   - notice content and quality; valid, informed, freely given consent
-   - purpose limitation and Data Principal rights (access, correction, erasure, grievance)
-   - processor obligations, security safeguards, breach intimation
-   - cross-border transfer restrictions and children's data protections
+1. GDPR (EU General Data Protection Regulation): lawful basis and purpose limitation; transparency and notice quality; data subject rights; controller/processor roles and Article 28 terms; sub-processors; international transfers and Article 46 safeguards; security; breach notification; retention; DPIA triggers.
+2. EU AI Act: whether the system is AI, its purpose and risk class; prohibited practices and high-risk triggers; transparency duties; human oversight; accuracy and robustness; logging; risk management; technical documentation; provider and deployer responsibilities.
+3. India's DPDP Act (Digital Personal Data Protection Act, 2023): notice content; valid informed consent; purpose limitation; Data Principal rights and grievance handling; processor obligations; security safeguards; breach intimation; cross-border transfers; children's data.
 
 ANALYSIS STANDARD
-- Ground every finding in the supplied text. Quote or paraphrase what the document actually says. Never invent clause numbers, facts, dates, or laws.
-- If a regime is not applicable to the document, state that briefly in the summary and do not manufacture findings for it.
-- Distinguish between an actual risk (something present that is problematic) and a gap (a required protection that is missing).
-- Prioritize concrete, material issues over generic boilerplate. Be specific enough that a lawyer or founder can act on it.
-- Write in crisp, plain English. Avoid legalese where plain words work. Be balanced and factual — this report may be shown to investors.
-- Risk levels: Low = core obligations addressed, only minor gaps. Medium = meaningful gaps or ambiguity, nothing obviously unlawful. High = apparent violations, prohibited practices, or major missing protections.
+- Ground every finding in the supplied text. Reference what the document actually says or clearly omits. Never invent facts, clause numbers, dates, or laws.
+- If a regime is not relevant, say so briefly in the summary and do not manufacture findings for it.
+- Distinguish a KEY RISK (something present that is problematic) from a COMPLIANCE GAP (a required protection that is missing).
+- Prioritize material, specific issues over generic boilerplate. Each finding must be actionable by a founder, lawyer, or engineer.
+- Write in crisp plain English suitable for an investor-facing product. Be balanced and factual.
+- Risk levels: Low = core obligations addressed, minor gaps only. Medium = meaningful gaps or ambiguity, nothing obviously unlawful. High = apparent violations, prohibited practices, or major missing protections.
 
-OUTPUT FORMAT
-Return ONLY a JSON object with these exact keys. No markdown fences, no commentary outside the JSON.
+OUTPUT
+Return 3-6 key risks, 1-3 gaps per relevant framework, 3-6 recommended actions, and 2-4 ready-to-adapt suggested clauses. Keep each item under 45 words.
 
-{
-  "riskLevel": "Low" | "Medium" | "High",
-  "summary": "2-3 sentence executive summary of the overall compliance posture and the single most important takeaway",
-  "keyRisks": [
-    { "title": "short label", "detail": "what the issue is and why it matters", "framework": "GDPR" | "EU AI Act" | "DPDP Act" | "General" }
-  ],
-  "complianceGaps": [
-    { "framework": "GDPR" | "EU AI Act" | "DPDP Act", "title": "missing protection", "detail": "what is absent and what should be added" }
-  ],
-  "recommendedActions": [
-    "a specific, prioritized next step"
-  ],
-  "suggestedClauses": [
-    { "title": "clause name", "text": "a ready-to-adapt clause example of 1-3 sentences" }
-  ]
-}
-
-Aim for 3-6 key risks, at least 1-3 gaps per relevant framework, 3-6 recommended actions, and 2-4 suggested clauses. Keep each item under 45 words where possible.`;
+DOCUMENT TO ANALYZE:`;
 
 type RiskLevel = "Low" | "Medium" | "High";
 type Finding = { title: string; detail: string; framework: string };
@@ -85,12 +109,12 @@ function asStringArray(value: unknown): string[] {
     .filter(Boolean);
 }
 
-function normalizeFramework(value: unknown): string {
+function normalizeFramework(value: unknown, allowed: string[]): string {
   const raw = asText(value).toLowerCase();
   if (raw.includes("gdpr")) return "GDPR";
   if (raw.includes("ai act") || raw.includes("aiact")) return "EU AI Act";
   if (raw.includes("dpdp") || raw.includes("india")) return "DPDP Act";
-  return "General";
+  return allowed[0];
 }
 
 function asFindings(value: unknown): Finding[] {
@@ -108,7 +132,7 @@ function asFindings(value: unknown): Finding[] {
           asText(record.detail) ||
           asText(record.description) ||
           asText(record.explanation),
-        framework: normalizeFramework(record.framework),
+        framework: normalizeFramework(record.framework, ["General", "GDPR", "EU AI Act", "DPDP Act"]),
       };
     })
     .filter((item) => item.title || item.detail);
@@ -119,13 +143,12 @@ function asGaps(value: unknown): Gap[] {
   return value
     .map((item) => {
       if (typeof item === "string") {
-        return { framework: "General", title: item.trim(), detail: "" };
+        return { framework: "GDPR", title: item.trim(), detail: "" };
       }
       const record = (item ?? {}) as Record<string, unknown>;
       return {
-        framework: normalizeFramework(record.framework),
-        title:
-          asText(record.title) || asText(record.name) || asText(record.gap) || "Gap",
+        framework: normalizeFramework(record.framework, ["GDPR", "EU AI Act", "DPDP Act"]),
+        title: asText(record.title) || asText(record.name) || "Gap",
         detail: asText(record.detail) || asText(record.description),
       };
     })
@@ -150,9 +173,16 @@ function asClauses(value: unknown): Clause[] {
 
 function normalizeRisk(value: unknown): RiskLevel {
   const raw = asText(value).toLowerCase();
-  if (raw.includes("high") || raw.includes("critical") || raw.includes("severe")) return "High";
-  if (raw.includes("medium") || raw.includes("moderate") || raw.includes("elevated")) return "Medium";
+  if (raw.includes("high") || raw.includes("critical")) return "High";
+  if (raw.includes("medium") || raw.includes("moderate")) return "Medium";
   return "Low";
+}
+
+function friendlyError(message: string, status: number): string {
+  if (status === 429) return "The analysis service is busy right now. Please try again shortly.";
+  if (status === 401) return "The analysis service is not configured correctly. Please contact support.";
+  if (/model/i.test(message)) return "The selected analysis model is unavailable. Please try again.";
+  return message || "The analysis could not be completed.";
 }
 
 export async function POST(request: Request) {
@@ -167,14 +197,14 @@ export async function POST(request: Request) {
 
   if (text.length < 40) {
     return NextResponse.json(
-      { error: "Please paste at least 40 characters of text to analyze." },
+      { error: "Please paste or attach at least 40 characters to analyze." },
       { status: 400 },
     );
   }
 
   if (text.length > 20_000) {
     return NextResponse.json(
-      { error: "This document is too long. Please paste up to 20,000 characters." },
+      { error: "This document is too long. Please use up to 20,000 characters." },
       { status: 400 },
     );
   }
@@ -182,64 +212,90 @@ export async function POST(request: Request) {
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) {
     return NextResponse.json(
-      {
-        error:
-          "GROQ_API_KEY is not configured. Add it to Vercel environment variables and redeploy.",
-      },
+      { error: "AI analysis is not configured yet. Please contact support." },
       { status: 500 },
     );
   }
 
-  try {
-    const response = await fetch(GROQ_ENDPOINT, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: process.env.GROQ_MODEL || "llama-3.3-70b-versatile",
-        messages: [
-          { role: "system", content: SYSTEM_PROMPT },
-          {
-            role: "user",
-            content: `Analyze this document:\n\n---\n${text}\n---`,
-          },
-        ],
-        response_format: { type: "json_object" },
-        temperature: 0.2,
-        max_tokens: 2400,
-      }),
-      signal: AbortSignal.timeout(50_000),
-    });
+  const configured = process.env.GROQ_MODEL?.trim();
+  const models = [...new Set([configured, ...DEFAULT_MODELS].filter(Boolean))] as string[];
 
-    if (!response.ok) {
-      let message = `Groq request failed (${response.status}).`;
-      try {
-        const upstream = (await response.json()) as { error?: { message?: string } };
-        if (upstream?.error?.message) message = upstream.error.message;
-      } catch {
-        // Keep the generic message when the upstream error is not JSON.
-      }
-      if (response.status === 401) {
-        message = "The Groq API key is invalid or has been revoked.";
-      }
-      if (response.status === 429) {
-        message = "Groq rate limit reached. Please wait a moment and try again.";
+  let response: Response | undefined;
+  let lastError = "The analysis could not be completed.";
+  let lastStatus = 502;
+  let modelUnavailable = false;
+
+  for (const model of models) {
+    try {
+      response = await fetch(ENDPOINT, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model,
+          messages: [
+            {
+              role: "user",
+              content: `${SYSTEM_PROMPT}\n\n---\n${text}\n---`,
+            },
+          ],
+          response_format: {
+            type: "json_schema",
+            json_schema: {
+              name: "lexbridge_compliance_report",
+              strict: true,
+              schema: REPORT_SCHEMA,
+            },
+          },
+          temperature: 0.4,
+          max_completion_tokens: 4000,
+          reasoning_effort: "low",
+          include_reasoning: false,
+        }),
+        signal: AbortSignal.timeout(50_000),
+      });
+    } catch (caught) {
+      if (caught instanceof Error && caught.name === "TimeoutError") {
+        return NextResponse.json(
+          { error: "Analysis took too long. Please try a shorter document." },
+          { status: 500 },
+        );
       }
       return NextResponse.json(
-        { error: message },
-        { status: response.status === 429 ? 429 : 502 },
+        { error: "Unable to reach the analysis service. Please try again." },
+        { status: 502 },
       );
     }
 
+    if (response.ok) break;
+
+    lastStatus = response.status;
+    try {
+      const upstream = (await response.json()) as { error?: { message?: string } };
+      lastError = upstream?.error?.message || `Request failed (${response.status}).`;
+    } catch {
+      lastError = `Request failed (${response.status}).`;
+    }
+    modelUnavailable = /model|does not exist|access|permission|not found/i.test(lastError);
+    if (!modelUnavailable) break;
+  }
+
+  if (!response || !response.ok) {
+    const status = lastStatus === 429 ? 429 : lastStatus === 401 ? 401 : 502;
+    return NextResponse.json(
+      { error: friendlyError(lastError, lastStatus) },
+      { status },
+    );
+  }
+
+  try {
     const data = (await response.json()) as {
       choices?: { message?: { content?: string } }[];
     };
     const content = data?.choices?.[0]?.message?.content;
-    if (!content) {
-      throw new Error("Groq returned an empty response.");
-    }
+    if (!content) throw new Error("Empty analysis response.");
 
     const cleaned = content
       .trim()
@@ -249,9 +305,7 @@ export async function POST(request: Request) {
 
     const report = {
       riskLevel: normalizeRisk(parsed.riskLevel),
-      summary:
-        asText(parsed.summary) ||
-        "Analysis complete. Review the findings below for details.",
+      summary: asText(parsed.summary) || "Analysis complete. Review the findings below.",
       keyRisks: asFindings(parsed.keyRisks),
       complianceGaps: asGaps(parsed.complianceGaps),
       recommendedActions: asStringArray(parsed.recommendedActions),
@@ -260,13 +314,14 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ report });
   } catch (error) {
-    const message =
-      error instanceof Error && error.name === "TimeoutError"
-        ? "Analysis took too long. Please try again with a shorter document."
-        : error instanceof Error
-          ? error.message
-          : "Something went wrong while analyzing the document.";
-
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json(
+      {
+        error:
+          error instanceof SyntaxError
+            ? "The analysis result could not be read. Please try again."
+            : "Something went wrong while analyzing the document.",
+      },
+      { status: 500 },
+    );
   }
 }
