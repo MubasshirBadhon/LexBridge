@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, Clock3, Sparkles } from "lucide-react";
-import { Brand } from "@/components/brand";
+import { ArrowLeft } from "lucide-react";
+import { Navbar } from "@/components/navbar";
+import { ComplianceDemo } from "@/components/compliance-demo";
 
 export const metadata: Metadata = {
-  title: "Live Demo – Coming Soon | LexBridge",
+  title: "Live Demo | LexBridge",
   description:
-    "Live Demo – Coming Soon (Investor Preview). LexBridge is in private preview with early access for investors and design partners.",
+    "Analyze contracts, privacy policies, and AI system descriptions against GDPR, the EU AI Act, and India’s DPDP Act with LexBridge.",
   alternates: {
     canonical: "/demo",
   },
@@ -14,59 +15,48 @@ export const metadata: Metadata = {
 
 export default function DemoPage() {
   return (
-    <div className="relative flex min-h-screen flex-col overflow-hidden bg-ink-950 font-sans">
-      <div aria-hidden="true" className="grid-overlay pointer-events-none absolute inset-0" />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-[-22rem] h-[38rem] w-[38rem] -translate-x-1/2 rounded-full bg-accent/10 blur-[130px]"
-      />
+    <div className="min-h-screen bg-ink-950 font-sans">
+      <Navbar />
 
-      <header className="container-page relative z-10 flex h-20 items-center justify-between">
-        <Brand />
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2 text-sm font-medium text-slate-400 transition-colors hover:text-white"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Back to site
-        </Link>
-      </header>
+      <main className="relative overflow-hidden pb-24 pt-14 sm:pt-20">
+        <div aria-hidden="true" className="grid-overlay pointer-events-none absolute inset-0" />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/2 top-[-20rem] h-[36rem] w-[36rem] -translate-x-1/2 rounded-full bg-accent/10 blur-[120px]"
+        />
 
-      <main className="container-page relative z-10 flex flex-1 items-center justify-center py-14">
-        <div className="w-full max-w-xl text-center">
-          <span className="inline-flex items-center gap-2 rounded-full border border-accent/20 bg-accent/[0.07] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-accent">
-            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            Investor Preview
-          </span>
-
-          <div className="surface-card mt-7 px-6 py-12 sm:px-12 sm:py-14">
-            <div className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-2xl border border-accent/20 bg-accent/10 text-accent">
-              <Clock3 className="h-6 w-6" aria-hidden="true" />
-            </div>
-
-            <h1 className="mt-7 font-display text-3xl font-bold leading-tight tracking-tight text-white sm:text-4xl">
-              Live Demo – Coming Soon (Investor Preview)
+        <div className="container-page relative">
+          <div className="mx-auto max-w-3xl text-center">
+            <span className="eyebrow">Live investor preview</span>
+            <h1 className="mt-5 font-display text-4xl font-bold leading-tight tracking-tight text-white sm:text-5xl">
+              Compliance analysis,{" "}
+              <span className="text-gradient">in seconds</span>
             </h1>
-
-            <p className="mx-auto mt-5 max-w-md text-sm leading-relaxed text-slate-400 sm:text-base">
-              We&apos;re putting the finishing touches on the live compliance
-              workspace. Early access opens to investors and design partners
-              first.
+            <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-slate-400">
+              Paste a contract, privacy policy, or AI system description.
+              LexBridge maps it against GDPR, the EU AI Act, and India’s DPDP
+              Act — then gives you a clear, structured report.
             </p>
-
-            <div className="mt-9">
-              <Link href="/" className="btn-secondary">
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                Back to home
-              </Link>
-            </div>
           </div>
 
-          <p className="mt-7 text-xs text-slate-500">
-            LexBridge · AI Compliance for South Asia ↔ Europe
-          </p>
+          <div className="mx-auto mt-12 max-w-5xl">
+            <ComplianceDemo />
+          </div>
         </div>
       </main>
+
+      <footer className="border-t border-white/[0.06]">
+        <div className="container-page flex flex-col gap-4 py-8 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 font-medium text-slate-300 transition-colors hover:text-accent"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Back to LexBridge
+          </Link>
+          <span>© {new Date().getFullYear()} LexBridge · A product by Imagiverse IT</span>
+        </div>
+      </footer>
     </div>
   );
 }

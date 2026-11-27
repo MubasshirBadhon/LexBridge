@@ -33,8 +33,13 @@ export function Brand({ className = "" }: { className?: string }) {
       aria-label="LexBridge home"
     >
       <BrandMark className="h-9 w-9" />
-      <span className="font-display text-lg font-bold tracking-tight text-white">
-        Lex<span className="text-accent">Bridge</span>
+      <span className="flex flex-col leading-none">
+        <span className="font-display text-lg font-bold tracking-tight text-white">
+          Lex<span className="text-accent">Bridge</span>
+        </span>
+        <span className="mt-1 text-[8px] font-medium uppercase tracking-[0.14em] text-slate-500 sm:text-[9px]">
+          A product by Imagiverse IT
+        </span>
       </span>
     </Link>
   );

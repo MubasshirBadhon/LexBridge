@@ -34,7 +34,8 @@ export const metadata: Metadata = {
     "legal tech",
   ],
   applicationName: "LexBridge",
-  authors: [{ name: "LexBridge" }],
+  authors: [{ name: "Imagiverse IT" }],
+  creator: "Imagiverse IT",
   openGraph: {
     type: "website",
     locale: "en_US",
