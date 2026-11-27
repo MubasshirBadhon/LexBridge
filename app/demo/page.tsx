@@ -26,14 +26,14 @@ export default function DemoPage() {
 
         <div className="container-page relative">
           <div className="mx-auto max-w-3xl text-center">
-            <span className="eyebrow">Live investor preview</span>
+            <span className="eyebrow">Public beta · Live tool</span>
             <h1 className="mt-5 font-display text-4xl font-bold leading-tight tracking-tight text-white sm:text-5xl">
               Compliance analysis, <span className="text-gradient">in seconds</span>
             </h1>
             <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-slate-400">
-              Paste a contract, privacy policy, or AI system description.
-              LexBridge maps it against GDPR, the EU AI Act, and India’s DPDP
-              Act — then gives you a clear, structured report.
+              Paste text or attach a PDF, DOCX, or TXT file. LexBridge maps it
+              against GDPR, the EU AI Act, and India’s DPDP Act — then gives you
+              a clear, structured report. Free during beta.
             </p>
           </div>
 

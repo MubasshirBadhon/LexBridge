@@ -1,18 +1,24 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import JSZip from "jszip";
 import { extractText, getDocumentProxy } from "unpdf";
 import {
   AlertTriangle,
   ArrowRight,
+  Check,
   CheckCircle2,
+  Copy,
+  Download,
   FileText,
+  History,
   Lightbulb,
   ListChecks,
   Loader2,
+  MessageCircle,
   Paperclip,
   RotateCcw,
+  Send,
   ShieldCheck,
   Sparkles,
   X,
@@ -30,6 +36,21 @@ type Report = {
   recommendedActions: string[];
   suggestedClauses: Clause[];
 };
+type HistoryEntry = {
+  id: string;
+  date: string;
+  preview: string;
+  riskLevel: RiskLevel;
+  text: string;
+  report: Report;
+  mode: "fast" | "deep";
+  agentCount: number;
+};
+type ChatMessage = { role: "user" | "assistant"; content: string };
+
+const USAGE_KEY = "lexbridge_beta_usage";
+const HISTORY_KEY = "lexbridge_beta_history";
+const DAILY_LIMIT = Number(process.env.NEXT_PUBLIC_BETA_DAILY_LIMIT || "10");
 
 const samples = [
   {
@@ -69,6 +90,84 @@ const frameworkStyles: Record<string, string> = {
   "DPDP Act": "border-emerald-400/20 bg-emerald-400/10 text-emerald-300",
   General: "border-white/10 bg-white/[0.04] text-slate-400",
 };
+
+function today() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function readUsage(): { date: string; count: number } {
+  try {
+    const raw = localStorage.getItem(USAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as { date?: string; count?: number };
+      if (parsed.date === today()) return { date: today(), count: Number(parsed.count) || 0 };
+    }
+  } catch {
+    // Ignore storage errors in private browsing modes.
+  }
+  return { date: today(), count: 0 };
+}
+
+function writeUsage(count: number) {
+  try {
+    localStorage.setItem(USAGE_KEY, JSON.stringify({ date: today(), count }));
+  } catch {
+    // Best-effort only.
+  }
+}
+
+function readHistory(): HistoryEntry[] {
+  try {
+    const raw = localStorage.getItem(HISTORY_KEY);
+    return raw ? (JSON.parse(raw) as HistoryEntry[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeHistory(entries: HistoryEntry[]) {
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(entries.slice(0, 10)));
+  } catch {
+    // Best-effort only.
+  }
+}
+
+function download(name: string, content: string, mime: string) {
+  const url = URL.createObjectURL(new Blob([content], { type: mime }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function toMarkdown(report: Report): string {
+  const lines = [
+    "# LexBridge Compliance Report",
+    "",
+    `**Overall risk:** ${report.riskLevel}`,
+    "",
+    "## Executive summary",
+    report.summary,
+    "",
+    "## Key risks",
+    ...report.keyRisks.map((item) => `- **${item.title}** (${item.framework}): ${item.detail}`),
+    "",
+    "## Compliance gaps",
+    ...report.complianceGaps.map((item) => `- **${item.framework} — ${item.title}:** ${item.detail}`),
+    "",
+    "## Recommended actions",
+    ...report.recommendedActions.map((item) => `- ${item}`),
+    "",
+    "## Suggested clauses",
+    ...report.suggestedClauses.map((item) => `### ${item.title}\n${item.text}\n`),
+    "",
+    "---",
+    "A product by Imagiverse IT · AI-generated, not legal advice.",
+  ];
+  return lines.join("\n");
+}
 
 async function readFile(file: File): Promise<string> {
   const extension = file.name.split(".").pop()?.toLowerCase();
@@ -162,7 +261,24 @@ export function ComplianceDemo() {
   const [fileName, setFileName] = useState("");
   const [dragging, setDragging] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [mode, setMode] = useState<"fast" | "deep">("fast");
+  const [agentCount, setAgentCount] = useState(1);
+  const [usage, setUsage] = useState({ date: today(), count: 0 });
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [copied, setCopied] = useState(false);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [question, setQuestion] = useState("");
+  const [chatLoading, setChatLoading] = useState(false);
+  const [chatError, setChatError] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setUsage(readUsage());
+    setHistory(readHistory());
+  }, []);
+
+  const remaining = Math.max(0, DAILY_LIMIT - usage.count);
+  const gapGroups = [...frameworks, "General" as const];
 
   async function handleFile(file: File | undefined) {
     if (!file) return;
@@ -183,6 +299,7 @@ export function ComplianceDemo() {
       setFileName(file.name);
       setReport(null);
       setError("");
+      setMessages([]);
     } catch {
       setFileError("We couldn't read that file. Try pasting the text instead.");
     }
@@ -194,10 +311,11 @@ export function ComplianceDemo() {
     setFileError("");
     setReport(null);
     setError("");
+    setMessages([]);
   }
 
   async function analyze() {
-    if (loading || text.trim().length < 40) return;
+    if (loading || text.trim().length < 40 || remaining <= 0) return;
 
     setLoading(true);
     setError("");
@@ -207,14 +325,42 @@ export function ComplianceDemo() {
       const response = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: text.trim() }),
+        body: JSON.stringify({ text: text.trim(), mode }),
       });
 
-      const data = (await response.json()) as { report?: Report; error?: string };
+      const data = (await response.json()) as {
+        report?: Report;
+        error?: string;
+        agentCount?: number;
+        mode?: "fast" | "deep";
+      };
       if (!response.ok || !data.report) {
         throw new Error(data.error || "The analysis could not be completed.");
       }
+
       setReport(data.report);
+      setAgentCount(data.agentCount ?? 1);
+      setMessages([]);
+      setQuestion("");
+      setChatError("");
+
+      const nextCount = readUsage().count + 1;
+      writeUsage(nextCount);
+      setUsage({ date: today(), count: nextCount });
+
+      const entry: HistoryEntry = {
+        id: `${Date.now()}`,
+        date: new Date().toLocaleString(),
+        preview: text.trim().slice(0, 90),
+        riskLevel: data.report.riskLevel,
+        text: text.trim(),
+        report: data.report,
+        mode: data.mode ?? mode,
+        agentCount: data.agentCount ?? 1,
+      };
+      const nextHistory = [entry, ...readHistory()].slice(0, 10);
+      writeHistory(nextHistory);
+      setHistory(nextHistory);
     } catch (caught) {
       setError(
         caught instanceof Error ? caught.message : "Something went wrong. Please try again.",
@@ -224,17 +370,61 @@ export function ComplianceDemo() {
     }
   }
 
-  function reset() {
-    clearText();
+  function restore(entry: HistoryEntry) {
+    setText(entry.text);
+    setReport(entry.report);
+    setAgentCount(entry.agentCount);
+    setMode(entry.mode);
+    setFileName("");
+    setError("");
+    setMessages([]);
   }
 
-  const gapGroups = [...frameworks, "General" as const];
+  async function ask() {
+    if (!report || chatLoading || question.trim().length < 3) return;
+    const asked = question.trim();
+    setMessages((current) => [...current, { role: "user", content: asked }]);
+    setQuestion("");
+    setChatLoading(true);
+    setChatError("");
+
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: asked, report, document: text.slice(0, 6_000) }),
+      });
+      const data = (await response.json()) as { answer?: string; error?: string };
+      if (!response.ok || !data.answer) {
+        throw new Error(data.error || "The question could not be answered.");
+      }
+      const answer = data.answer;
+      setMessages((current) => [...current, { role: "assistant", content: answer }]);
+    } catch (caught) {
+      setChatError(
+        caught instanceof Error ? caught.message : "Please try asking again.",
+      );
+    } finally {
+      setChatLoading(false);
+    }
+  }
+
+  async function copySummary() {
+    if (!report) return;
+    try {
+      await navigator.clipboard.writeText(report.summary);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  }
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
         <span className="rounded-full border border-accent/20 bg-accent/[0.07] px-3 py-1.5 font-medium text-accent">
-          Live investor preview · A product by Imagiverse IT
+          Live beta · A product by Imagiverse IT
         </span>
         {frameworks.map((framework) => (
           <span
@@ -246,6 +436,46 @@ export function ComplianceDemo() {
         ))}
       </div>
 
+      {history.length > 0 && (
+        <section className="surface-card p-5">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <History className="h-4 w-4 text-accent" aria-hidden="true" />
+              <h2 className="font-display text-sm font-semibold text-white">Recent analyses</h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                writeHistory([]);
+                setHistory([]);
+              }}
+              className="text-[11px] text-slate-500 transition-colors hover:text-white"
+            >
+              Clear history
+            </button>
+          </div>
+          <ul className="mt-4 flex flex-wrap gap-2">
+            {history.map((entry) => (
+              <li key={entry.id}>
+                <button
+                  type="button"
+                  onClick={() => restore(entry)}
+                  className="max-w-[240px] rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-left text-[11px] text-slate-300 transition-colors hover:border-accent/30 hover:text-white"
+                >
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="font-medium text-white">{entry.riskLevel} risk</span>
+                    <span className="text-slate-500">
+                      {entry.mode === "deep" ? "Deep" : "Fast"}
+                    </span>
+                  </span>
+                  <span className="mt-1 block truncate text-slate-500">{entry.preview}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section className="surface-card p-5 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -256,9 +486,9 @@ export function ComplianceDemo() {
               Type, paste, or attach a file — you can edit the text freely.
             </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[10px] font-medium text-slate-400">
-            <ShieldCheck className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-            Private analysis workspace
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/20 bg-accent/[0.07] px-2.5 py-1 text-[10px] font-medium text-accent">
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            Public beta
           </span>
         </div>
 
@@ -348,6 +578,7 @@ export function ComplianceDemo() {
                   setFileError("");
                   setReport(null);
                   setError("");
+                  setMessages([]);
                 }}
                 className="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-[11px] font-medium text-slate-300 transition-colors hover:border-accent/30 hover:text-white"
               >
@@ -367,23 +598,55 @@ export function ComplianceDemo() {
           </span>
         </div>
 
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-5">
-          <p className="text-[11px] text-slate-500">
-            AI-generated analysis for preview purposes. Not legal advice.
-          </p>
-          <button
-            type="button"
-            onClick={analyze}
-            disabled={loading || text.trim().length < 40}
-            className="btn-primary disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {loading ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
-            )}
-            {loading ? "Analyzing…" : "Analyze Compliance"}
-          </button>
+        <div className="mt-6 border-t border-white/[0.06] pt-5">
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setMode("fast")}
+              className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${
+                mode === "fast"
+                  ? "border-accent/40 bg-accent/10 text-accent"
+                  : "border-white/10 bg-white/[0.03] text-slate-400 hover:text-white"
+              }`}
+            >
+              Fast · 1 agent
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("deep")}
+              className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${
+                mode === "deep"
+                  ? "border-accent/40 bg-accent/10 text-accent"
+                  : "border-white/10 bg-white/[0.03] text-slate-400 hover:text-white"
+              }`}
+            >
+              Deep · 4 agents
+            </button>
+            <span className="self-center text-[11px] text-slate-500">
+              Deep runs three specialist agents plus a synthesis agent.
+            </span>
+          </div>
+
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-[11px] text-slate-500">
+              {remaining > 0
+                ? `${remaining} of ${DAILY_LIMIT} free beta analyses left today.`
+                : "Daily free beta limit reached — come back tomorrow."}
+            </p>
+            <button
+              type="button"
+              onClick={analyze}
+              disabled={loading || text.trim().length < 40 || remaining <= 0}
+              className="btn-primary disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {loading ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
+              )}
+              {loading ? "Analyzing…" : "Analyze Compliance"}
+            </button>
+          </div>
         </div>
       </section>
 
@@ -404,17 +667,22 @@ export function ComplianceDemo() {
           <div className="flex items-center gap-3">
             <Loader2 className="h-5 w-5 animate-spin text-accent" aria-hidden="true" />
             <p className="text-sm font-medium text-white">
-              Reading your document and mapping it across three regimes…
+              {mode === "deep"
+                ? "Three specialist agents are reviewing your document…"
+                : "Reading your document and mapping it across three regimes…"}
             </p>
           </div>
           <div className="mt-5 flex flex-wrap gap-2">
-            {frameworks.map((framework, index) => (
+            {(mode === "deep"
+              ? ["GDPR agent", "EU AI Act agent", "DPDP agent", "Synthesis"]
+              : [...frameworks]
+            ).map((label, index) => (
               <span
-                key={framework}
+                key={label}
                 className="animate-pulse-soft rounded-full border border-accent/20 bg-accent/[0.07] px-3 py-1.5 text-[11px] font-medium text-accent"
-                style={{ animationDelay: `${index * 300}ms` }}
+                style={{ animationDelay: `${index * 250}ms` }}
               >
-                {framework}
+                {label}
               </span>
             ))}
           </div>
@@ -433,6 +701,11 @@ export function ComplianceDemo() {
               <h2 className="mt-2 font-display text-2xl font-semibold text-white">
                 Your compliance report
               </h2>
+              <p className="mt-1 text-[11px] text-slate-500">
+                {agentCount > 1
+                  ? `Deep analysis · ${agentCount} agents`
+                  : "Fast analysis · 1 agent"}
+              </p>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-xs text-slate-500">Overall risk</span>
@@ -508,7 +781,6 @@ export function ComplianceDemo() {
                 {gapGroups.map((framework) => {
                   const gaps = report.complianceGaps.filter((gap) => gap.framework === framework);
                   if (gaps.length === 0) return null;
-
                   return (
                     <div key={framework} className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-4">
                       <div className="flex items-center justify-between gap-2">
@@ -556,16 +828,124 @@ export function ComplianceDemo() {
             )}
           </ResultCard>
 
+          <section className="surface-card p-5 sm:p-6">
+            <div className="flex items-center gap-2.5">
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-accent/20 bg-accent/10 text-accent">
+                <MessageCircle className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div>
+                <h3 className="font-display text-base font-semibold text-white">
+                  Ask LexBridge
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Follow-up questions about this report
+                </p>
+              </div>
+            </div>
+
+            {messages.length > 0 && (
+              <div className="mt-5 space-y-3">
+                {messages.map((message, index) => (
+                  <div
+                    key={index}
+                    className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
+                  >
+                    <div
+                      className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+                        message.role === "user"
+                          ? "bg-accent/15 text-slate-100"
+                          : "border border-white/[0.06] bg-white/[0.03] text-slate-300"
+                      }`}
+                    >
+                      {message.content}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {chatError && <p role="alert" className="mt-4 text-xs text-rose-300">{chatError}</p>}
+
+            <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+              <input
+                type="text"
+                value={question}
+                onChange={(event) => setQuestion(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    void ask();
+                  }
+                }}
+                placeholder="e.g. Which finding should we fix first?"
+                className="min-w-0 flex-1 rounded-xl border border-white/10 bg-ink-900/80 px-4 py-2.5 text-sm text-slate-200 placeholder:text-slate-600 focus:border-accent/40 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={ask}
+                disabled={chatLoading || question.trim().length < 3}
+                className="btn-secondary disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {chatLoading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Send className="h-4 w-4" aria-hidden="true" />
+                )}
+                Ask
+              </button>
+            </div>
+          </section>
+
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-5">
-            <p className="text-[11px] text-slate-500">
-              A product by Imagiverse IT · Not legal advice
-            </p>
-            <button type="button" onClick={reset} className="btn-secondary !px-4 !py-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => download("lexbridge-report.md", toMarkdown(report), "text/markdown")}
+                className="btn-secondary !px-3 !py-2 !text-xs"
+              >
+                <Download className="h-4 w-4" aria-hidden="true" />
+                Download .md
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  download(
+                    "lexbridge-report.json",
+                    JSON.stringify(report, null, 2),
+                    "application/json",
+                  )
+                }
+                className="btn-secondary !px-3 !py-2 !text-xs"
+              >
+                <Download className="h-4 w-4" aria-hidden="true" />
+                Download .json
+              </button>
+              <button
+                type="button"
+                onClick={copySummary}
+                className="btn-secondary !px-3 !py-2 !text-xs"
+              >
+                {copied ? (
+                  <Check className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+                ) : (
+                  <Copy className="h-4 w-4" aria-hidden="true" />
+                )}
+                {copied ? "Copied" : "Copy summary"}
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={clearText}
+              className="btn-secondary !px-4 !py-2.5"
+            >
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
               Analyze another document
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
+          <p className="text-right text-[11px] text-slate-500">
+            A product by Imagiverse IT · Not legal advice
+          </p>
         </div>
       )}
     </div>

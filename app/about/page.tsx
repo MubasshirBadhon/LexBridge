@@ -107,7 +107,7 @@ export default function AboutPage() {
               See what LexBridge can do
             </h2>
             <p className="mt-3 text-sm text-slate-400">
-              Try the live investor preview at lexbridge.imagiverseit.com.
+              Try the public beta at lexbridge.imagiverseit.com.
             </p>
             <div className="mt-7 flex justify-center">
               <Link href="/demo" className="btn-primary">

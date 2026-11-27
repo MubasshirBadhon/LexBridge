@@ -105,7 +105,7 @@ export default function PricingPage() {
               Transparent plans for startups, scale-ups, and enterprises.
             </p>
             <p className="mt-4 text-xs text-slate-500">
-              Early access pricing for design partners · Prices shown in EUR
+              Free during beta · Paid plans shown for the upcoming release · Prices in EUR
             </p>
           </div>
 

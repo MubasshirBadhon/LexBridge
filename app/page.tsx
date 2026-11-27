@@ -299,9 +299,9 @@ export default function Home() {
             <div className="max-w-2xl animate-fade-up">
               <span className="inline-flex flex-wrap items-center gap-2 rounded-full border border-accent/20 bg-accent/[0.07] px-3 py-1.5 text-xs font-medium text-accent">
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                A product by Imagiverse IT
+                Public Beta
                 <span className="text-slate-600">·</span>
-                Private preview
+                A product by Imagiverse IT
               </span>
 
               <h1 className="mt-7 font-display text-4xl font-bold leading-[1.1] tracking-tight text-white sm:text-5xl lg:text-[3.6rem] lg:leading-[1.06]">
@@ -501,7 +501,7 @@ export default function Home() {
                 <div className="relative mx-auto max-w-2xl">
                   <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px] font-medium text-slate-300">
                     <ShieldCheck className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-                    A product by Imagiverse IT
+                    Public Beta · A product by Imagiverse IT
                   </span>
                   <h2 className="heading-2 mt-5">
                     Compliance shouldn&apos;t slow down your next market

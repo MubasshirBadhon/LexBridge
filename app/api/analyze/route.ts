@@ -1,10 +1,8 @@
 import { NextResponse } from "next/server";
+import { AnalysisError, callJson, hasApiKey, type ChatMessage } from "@/lib/groq";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
-
-const ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
-const DEFAULT_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"];
 
 const REPORT_SCHEMA = {
   type: "object",
@@ -62,27 +60,96 @@ const REPORT_SCHEMA = {
   additionalProperties: false,
 } as const;
 
-const SYSTEM_PROMPT = `You are LexBridge, the compliance analysis engine behind LexBridge by Imagiverse IT (lexbridge.imagiverseit.com). You are a senior regulatory counsel and AI governance expert who helps companies operating between South Asia and Europe turn dense documents into clear, decision-ready analysis.
+const SPECIALIST_SCHEMA = {
+  type: "object",
+  properties: {
+    framework: { type: "string", enum: ["GDPR", "EU AI Act", "DPDP Act"] },
+    applicable: { type: "boolean" },
+    riskLevel: { type: "string", enum: ["Low", "Medium", "High"] },
+    risks: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { title: { type: "string" }, detail: { type: "string" } },
+        required: ["title", "detail"],
+        additionalProperties: false,
+      },
+    },
+    gaps: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { title: { type: "string" }, detail: { type: "string" } },
+        required: ["title", "detail"],
+        additionalProperties: false,
+      },
+    },
+    actions: { type: "array", items: { type: "string" } },
+    clauses: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { title: { type: "string" }, text: { type: "string" } },
+        required: ["title", "text"],
+        additionalProperties: false,
+      },
+    },
+    notes: { type: "string" },
+  },
+  required: [
+    "framework",
+    "applicable",
+    "riskLevel",
+    "risks",
+    "gaps",
+    "actions",
+    "clauses",
+    "notes",
+  ],
+  additionalProperties: false,
+} as const;
 
-Analyze the supplied document against THREE legal regimes at once and return only the structured JSON report requested at the end.
+const BASE_PROMPT = `You are LexBridge, the compliance analysis engine behind LexBridge by Imagiverse IT (lexbridge.imagiverseit.com). You are a senior regulatory counsel and AI governance expert helping companies work between South Asia and Europe.
 
-REGIMES AND WHAT TO CHECK
-1. GDPR (EU General Data Protection Regulation): lawful basis and purpose limitation; transparency and notice quality; data subject rights; controller/processor roles and Article 28 terms; sub-processors; international transfers and Article 46 safeguards; security; breach notification; retention; DPIA triggers.
-2. EU AI Act: whether the system is AI, its purpose and risk class; prohibited practices and high-risk triggers; transparency duties; human oversight; accuracy and robustness; logging; risk management; technical documentation; provider and deployer responsibilities.
-3. India's DPDP Act (Digital Personal Data Protection Act, 2023): notice content; valid informed consent; purpose limitation; Data Principal rights and grievance handling; processor obligations; security safeguards; breach intimation; cross-border transfers; children's data.
+Analyze the supplied document against THREE regimes: GDPR, the EU AI Act, and India's DPDP Act. Ground every finding in the supplied text; never invent facts, clause numbers, dates, or laws. If a regime is irrelevant, say so in the summary. Distinguish KEY RISKS (something present that is problematic) from COMPLIANCE GAPS (a required protection missing). Be specific, actionable, factual, and written in plain English suitable for investors.
 
-ANALYSIS STANDARD
-- Ground every finding in the supplied text. Reference what the document actually says or clearly omits. Never invent facts, clause numbers, dates, or laws.
-- If a regime is not relevant, say so briefly in the summary and do not manufacture findings for it.
-- Distinguish a KEY RISK (something present that is problematic) from a COMPLIANCE GAP (a required protection that is missing).
-- Prioritize material, specific issues over generic boilerplate. Each finding must be actionable by a founder, lawyer, or engineer.
-- Write in crisp plain English suitable for an investor-facing product. Be balanced and factual.
-- Risk levels: Low = core obligations addressed, minor gaps only. Medium = meaningful gaps or ambiguity, nothing obviously unlawful. High = apparent violations, prohibited practices, or major missing protections.
+Check: GDPR — lawful basis, notice quality, data subject rights, processors, transfers, security, breach, retention. EU AI Act — AI identification, risk class, prohibited practices, transparency, human oversight, risk management, documentation. DPDP Act — notice, consent, rights, processors, security, breach, cross-border transfers, children's data.
 
-OUTPUT
-Return 3-6 key risks, 1-3 gaps per relevant framework, 3-6 recommended actions, and 2-4 ready-to-adapt suggested clauses. Keep each item under 45 words.
+Risk levels: Low = core obligations addressed, minor gaps only. Medium = meaningful gaps, nothing obviously unlawful. High = apparent violations or major missing protections. Return 3-6 key risks, 1-3 gaps per relevant framework, 3-6 actions, and 2-4 ready-to-adapt clauses.
 
-DOCUMENT TO ANALYZE:`;
+Return ONLY the requested JSON. DOCUMENT TO ANALYZE:`;
+
+const SPECIALISTS = [
+  {
+    framework: "GDPR",
+    focus: `You are the GDPR specialist agent inside LexBridge by Imagiverse IT. Analyze ONLY GDPR exposure: lawful basis, transparency, data subject rights, controller/processor terms, sub-processors, international transfers and Article 46 safeguards, security, breach notification, retention, and DPIA triggers. Set "applicable" to false if the document gives you nothing to assess. Return only your assigned framework.`,
+  },
+  {
+    framework: "EU AI Act",
+    focus: `You are the EU AI Act specialist agent inside LexBridge by Imagiverse IT. Analyze ONLY EU AI Act exposure: whether the system is AI, intended purpose, risk classification, prohibited practices, transparency duties, human oversight, accuracy and robustness, logging, risk management, and provider/deployer documentation duties. Set "applicable" to false if no AI system is described. Return only your assigned framework.`,
+  },
+  {
+    framework: "DPDP Act",
+    focus: `You are the India DPDP Act specialist agent inside LexBridge by Imagiverse IT. Analyze ONLY the Digital Personal Data Protection Act, 2023: notice content, valid consent, purpose limitation, Data Principal rights and grievance handling, processor obligations, security safeguards, breach intimation, cross-border transfers, and children's data. Set "applicable" to false if Indian personal data is not involved. Return only your assigned framework.`,
+  },
+] as const;
+
+const SYNTHESIS_PROMPT = `You are the synthesis agent of LexBridge by Imagiverse IT. Three specialist agents have analyzed a document under GDPR, the EU AI Act, and India's DPDP Act. Merge their findings into ONE investor-ready compliance report.
+
+Rules: deduplicate overlapping findings; assign every key risk a framework label; keep only RELEVANT frameworks in complianceGaps; write a 2-3 sentence executive summary with the single most important takeaway; prioritize recommended actions by urgency; refine suggested clauses so they are ready to adapt. Stay grounded in the specialist findings and the document. Do not invent new facts.
+
+Return ONLY the requested JSON.`;
+
+type SpecialistResult = {
+  framework: string;
+  applicable: boolean;
+  riskLevel: string;
+  risks: { title: string; detail: string }[];
+  gaps: { title: string; detail: string }[];
+  actions: string[];
+  clauses: { title: string; text: string }[];
+  notes: string;
+};
 
 type RiskLevel = "Low" | "Medium" | "High";
 type Finding = { title: string; detail: string; framework: string };
@@ -109,12 +176,12 @@ function asStringArray(value: unknown): string[] {
     .filter(Boolean);
 }
 
-function normalizeFramework(value: unknown, allowed: string[]): string {
+function normalizeFramework(value: unknown, fallback: string): string {
   const raw = asText(value).toLowerCase();
   if (raw.includes("gdpr")) return "GDPR";
   if (raw.includes("ai act") || raw.includes("aiact")) return "EU AI Act";
   if (raw.includes("dpdp") || raw.includes("india")) return "DPDP Act";
-  return allowed[0];
+  return fallback;
 }
 
 function asFindings(value: unknown): Finding[] {
@@ -132,7 +199,7 @@ function asFindings(value: unknown): Finding[] {
           asText(record.detail) ||
           asText(record.description) ||
           asText(record.explanation),
-        framework: normalizeFramework(record.framework, ["General", "GDPR", "EU AI Act", "DPDP Act"]),
+        framework: normalizeFramework(record.framework, "General"),
       };
     })
     .filter((item) => item.title || item.detail);
@@ -147,7 +214,7 @@ function asGaps(value: unknown): Gap[] {
       }
       const record = (item ?? {}) as Record<string, unknown>;
       return {
-        framework: normalizeFramework(record.framework, ["GDPR", "EU AI Act", "DPDP Act"]),
+        framework: normalizeFramework(record.framework, "GDPR"),
         title: asText(record.title) || asText(record.name) || "Gap",
         detail: asText(record.detail) || asText(record.description),
       };
@@ -178,19 +245,102 @@ function normalizeRisk(value: unknown): RiskLevel {
   return "Low";
 }
 
-function friendlyError(message: string, status: number): string {
-  if (status === 429) return "The analysis service is busy right now. Please try again shortly.";
-  if (status === 401) return "The analysis service is not configured correctly. Please contact support.";
-  if (/model/i.test(message)) return "The selected analysis model is unavailable. Please try again.";
-  return message || "The analysis could not be completed.";
+function normalizeReport(parsed: Record<string, unknown>) {
+  return {
+    riskLevel: normalizeRisk(parsed.riskLevel),
+    summary: asText(parsed.summary) || "Analysis complete. Review the findings below.",
+    keyRisks: asFindings(parsed.keyRisks),
+    complianceGaps: asGaps(parsed.complianceGaps),
+    recommendedActions: asStringArray(parsed.recommendedActions),
+    suggestedClauses: asClauses(parsed.suggestedClauses),
+  };
+}
+
+const dailyCounter = { date: "", count: 0 };
+const ipBuckets = new Map<string, number[]>();
+const DAILY_LIMIT = Number(process.env.BETA_GLOBAL_DAILY_LIMIT || "200");
+const IP_LIMIT = 20;
+const WINDOW_MS = 60 * 60 * 1000;
+
+function betaLimitMessage(request: Request): string | null {
+  const today = new Date().toISOString().slice(0, 10);
+  if (dailyCounter.date !== today) {
+    dailyCounter.date = today;
+    dailyCounter.count = 0;
+  }
+  if (dailyCounter.count >= DAILY_LIMIT) {
+    return "Today's free beta limit has been reached. Please try again tomorrow.";
+  }
+
+  const ip =
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  const now = Date.now();
+  const recent = (ipBuckets.get(ip) ?? []).filter((time) => now - time < WINDOW_MS);
+  if (recent.length >= IP_LIMIT) {
+    return "Too many analyses from this network. Please wait a few minutes.";
+  }
+
+  recent.push(now);
+  ipBuckets.set(ip, recent);
+  dailyCounter.count += 1;
+  return null;
+}
+
+async function fastAnalysis(text: string): Promise<Record<string, unknown>> {
+  const messages: ChatMessage[] = [
+    { role: "user", content: `${BASE_PROMPT}\n\n---\n${text}\n---` },
+  ];
+  return callJson<Record<string, unknown>>(messages, REPORT_SCHEMA, "lexbridge_report");
+}
+
+async function deepAnalysis(
+  text: string,
+): Promise<{ report: Record<string, unknown>; agentCount: number }> {
+  const results = await Promise.allSettled(
+    SPECIALISTS.map((specialist) =>
+      callJson<SpecialistResult>(
+        [
+          {
+            role: "user",
+            content: `${specialist.focus}\n\nDOCUMENT:\n---\n${text}\n---`,
+          },
+        ],
+        SPECIALIST_SCHEMA,
+        "lexbridge_specialist",
+      ),
+    ),
+  );
+
+  const findings = results
+    .filter((result): result is PromiseFulfilledResult<SpecialistResult> => result.status === "fulfilled")
+    .map((result) => result.value);
+
+  if (findings.length === 0) {
+    throw new AnalysisError("Deep analysis is temporarily unavailable.");
+  }
+
+  const report = await callJson<Record<string, unknown>>(
+    [
+      {
+        role: "user",
+        content: `${SYNTHESIS_PROMPT}\n\nSpecialist findings:\n${JSON.stringify(findings)}\n\nOriginal document:\n---\n${text}\n---`,
+      },
+    ],
+    REPORT_SCHEMA,
+    "lexbridge_report",
+  );
+
+  return { report, agentCount: findings.length + 1 };
 }
 
 export async function POST(request: Request) {
   let text = "";
+  let mode: "fast" | "deep" = "fast";
 
   try {
-    const body = (await request.json()) as { text?: unknown };
+    const body = (await request.json()) as { text?: unknown; mode?: unknown };
     text = typeof body?.text === "string" ? body.text.trim() : "";
+    mode = body?.mode === "deep" ? "deep" : "fast";
   } catch {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
   }
@@ -209,119 +359,47 @@ export async function POST(request: Request) {
     );
   }
 
-  const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) {
+  const limitMessage = betaLimitMessage(request);
+  if (limitMessage) {
+    return NextResponse.json({ error: limitMessage }, { status: 429 });
+  }
+
+  if (!hasApiKey()) {
     return NextResponse.json(
       { error: "AI analysis is not configured yet. Please contact support." },
       { status: 500 },
     );
   }
 
-  const configured = process.env.GROQ_MODEL?.trim();
-  const models = [...new Set([configured, ...DEFAULT_MODELS].filter(Boolean))] as string[];
-
-  let response: Response | undefined;
-  let lastError = "The analysis could not be completed.";
-  let lastStatus = 502;
-  let modelUnavailable = false;
-
-  for (const model of models) {
-    try {
-      response = await fetch(ENDPOINT, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model,
-          messages: [
-            {
-              role: "user",
-              content: `${SYSTEM_PROMPT}\n\n---\n${text}\n---`,
-            },
-          ],
-          response_format: {
-            type: "json_schema",
-            json_schema: {
-              name: "lexbridge_compliance_report",
-              strict: true,
-              schema: REPORT_SCHEMA,
-            },
-          },
-          temperature: 0.4,
-          max_completion_tokens: 4000,
-          reasoning_effort: "low",
-          include_reasoning: false,
-        }),
-        signal: AbortSignal.timeout(50_000),
-      });
-    } catch (caught) {
-      if (caught instanceof Error && caught.name === "TimeoutError") {
-        return NextResponse.json(
-          { error: "Analysis took too long. Please try a shorter document." },
-          { status: 500 },
-        );
-      }
-      return NextResponse.json(
-        { error: "Unable to reach the analysis service. Please try again." },
-        { status: 502 },
-      );
-    }
-
-    if (response.ok) break;
-
-    lastStatus = response.status;
-    try {
-      const upstream = (await response.json()) as { error?: { message?: string } };
-      lastError = upstream?.error?.message || `Request failed (${response.status}).`;
-    } catch {
-      lastError = `Request failed (${response.status}).`;
-    }
-    modelUnavailable = /model|does not exist|access|permission|not found/i.test(lastError);
-    if (!modelUnavailable) break;
-  }
-
-  if (!response || !response.ok) {
-    const status = lastStatus === 429 ? 429 : lastStatus === 401 ? 401 : 502;
-    return NextResponse.json(
-      { error: friendlyError(lastError, lastStatus) },
-      { status },
-    );
-  }
+  let report: Record<string, unknown>;
+  let agentCount = 1;
 
   try {
-    const data = (await response.json()) as {
-      choices?: { message?: { content?: string } }[];
-    };
-    const content = data?.choices?.[0]?.message?.content;
-    if (!content) throw new Error("Empty analysis response.");
-
-    const cleaned = content
-      .trim()
-      .replace(/^```(?:json)?\s*/i, "")
-      .replace(/\s*```$/, "");
-    const parsed = JSON.parse(cleaned) as Record<string, unknown>;
-
-    const report = {
-      riskLevel: normalizeRisk(parsed.riskLevel),
-      summary: asText(parsed.summary) || "Analysis complete. Review the findings below.",
-      keyRisks: asFindings(parsed.keyRisks),
-      complianceGaps: asGaps(parsed.complianceGaps),
-      recommendedActions: asStringArray(parsed.recommendedActions),
-      suggestedClauses: asClauses(parsed.suggestedClauses),
-    };
-
-    return NextResponse.json({ report });
+    if (mode === "deep") {
+      try {
+        const deep = await deepAnalysis(text);
+        report = deep.report;
+        agentCount = deep.agentCount;
+      } catch {
+        report = await fastAnalysis(text);
+        agentCount = 1;
+      }
+    } else {
+      report = await fastAnalysis(text);
+    }
   } catch (error) {
+    if (error instanceof AnalysisError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     return NextResponse.json(
-      {
-        error:
-          error instanceof SyntaxError
-            ? "The analysis result could not be read. Please try again."
-            : "Something went wrong while analyzing the document.",
-      },
+      { error: "Something went wrong while analyzing the document." },
       { status: 500 },
     );
   }
+
+  return NextResponse.json({
+    report: normalizeReport(report),
+    mode,
+    agentCount,
+  });
 }

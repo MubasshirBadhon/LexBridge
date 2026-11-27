@@ -19,7 +19,12 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-50 border-b border-white/[0.06] bg-ink-950/80 backdrop-blur-xl">
       <div className="container-page flex h-16 items-center justify-between gap-6 md:h-20">
-        <Brand />
+        <div className="flex items-center gap-2">
+          <Brand />
+          <span className="hidden rounded-full border border-accent/25 bg-accent/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-accent sm:inline">
+            Beta
+          </span>
+        </div>
 
         <nav aria-label="Main navigation" className="hidden items-center gap-5 md:flex lg:gap-8">
           {links.map((link) => (

@@ -9,9 +9,10 @@ A premium, responsive AI compliance copilot built by **Imagiverse IT** with Next
 ## What's inside
 
 - **Landing page** (`/`) — hero with an illustrative compliance dashboard, Features, Who it's for, How it works, and a final CTA.
-- **Live demo** (`/demo`) — paste text or attach a PDF/DOCX/TXT file to get a structured compliance report covering GDPR, the EU AI Act, and India's DPDP Act.
-- **API route** (`POST /api/analyze`) — calls the Groq API server-side using `GROQ_API_KEY`; the key never reaches the browser.
-- **Pricing** (`/pricing`) — freemium Free / Pro / Enterprise plans with FAQ.
+- **Public beta tool** (`/demo`) — paste text or attach a PDF/DOCX/TXT file, choose Fast (1 agent) or Deep (3 specialist agents + synthesis), and get a structured report covering GDPR, the EU AI Act, and India's DPDP Act.
+- **Ask LexBridge** — follow-up chat over the last report; report export as Markdown/JSON; local activity history and daily free-use counter.
+- **API routes** — `POST /api/analyze` (Fast/Deep) and `POST /api/chat`, both calling the model server-side with `GROQ_API_KEY`. The key never reaches the browser.
+- **Pricing** (`/pricing`) — freemium Free / Pro / Enterprise plans with FAQ and "Free during beta" positioning.
 - **About** (`/about`) — mission and the Imagiverse IT story.
 - Dark navy theme with cyan/indigo accents, responsive layouts, accessible navigation, and SEO metadata.
 
@@ -49,15 +50,18 @@ app/
   page.tsx            # Landing page (homepage)
   globals.css         # Tailwind layers and shared styles
   icon.svg            # Brand favicon
-  demo/page.tsx       # Live investor demo page
+  demo/page.tsx       # Public beta tool page
   pricing/page.tsx    # Freemium pricing plans
   about/page.tsx      # Mission and company page
-  api/analyze/route.ts# Groq-powered analysis endpoint
+  api/analyze/route.ts# Fast/Deep multi-agent analysis endpoint
+  api/chat/route.ts   # Ask LexBridge follow-up endpoint
+lib/
+  groq.ts             # Shared model client with automatic fallback
 components/
   brand.tsx           # Logo mark and wordmark (+ "A product by Imagiverse IT")
-  navbar.tsx          # Sticky navbar with mobile navigation
+  navbar.tsx          # Sticky navbar with mobile navigation and Beta badge
   site-footer.tsx     # Shared footer with product/company links
-  compliance-demo.tsx # Client-side analyzer UI and report cards
+  compliance-demo.tsx # Beta analyzer UI, agents, chat, export, history
 .env.example          # Environment variable template
 ```
 
@@ -67,7 +71,11 @@ components/
 | --- | --- | --- |
 | `GROQ_API_KEY` | Yes (for `/demo`) | Groq API key from [console.groq.com/keys](https://console.groq.com/keys). Used only on the server. |
 | `GROQ_MODEL` | No | Model override. Defaults to `openai/gpt-oss-120b` with `openai/gpt-oss-20b` as automatic fallback. |
+| `NEXT_PUBLIC_BETA_DAILY_LIMIT` | No | Per-browser free analyses per day (default `10`). |
+| `BETA_GLOBAL_DAILY_LIMIT` | No | Best-effort global daily cap per server instance (default `200`). |
 | `NEXT_PUBLIC_SITE_URL` | No | Canonical URL used for metadata. Defaults to `https://lexbridge.imagiverseit.com`. |
+
+Beta fair-use limits are best-effort: the browser counter can be cleared, and the server counters live in memory, so they reset when a serverless instance restarts. Use them to protect a free key, not as a billing system.
 
 In Vercel, add `GROQ_API_KEY` under **Project → Settings → Environment Variables** and redeploy. Without it, the demo shows a clear configuration error instead of failing silently.
 
