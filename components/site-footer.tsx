@@ -9,6 +9,8 @@ const columns = [
       { href: "/#audience", label: "Who it's for" },
       { href: "/#how-it-works", label: "How it works" },
       { href: "/demo", label: "Live demo" },
+      { href: "/consistency", label: "Consistency check" },
+      { href: "/passport", label: "Compliance Passport" },
       { href: "/pricing", label: "Pricing" },
     ],
   },

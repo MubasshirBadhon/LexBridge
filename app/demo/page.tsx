@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { BadgeCheck, Link2 } from "lucide-react";
 import { Navbar } from "@/components/navbar";
 import { ComplianceDemo } from "@/components/compliance-demo";
 import { SiteFooter } from "@/components/site-footer";
@@ -37,7 +39,44 @@ export default function DemoPage() {
             </p>
           </div>
 
-          <div className="mx-auto mt-12 max-w-5xl">
+          <div className="mx-auto mt-10 grid max-w-5xl gap-3 sm:grid-cols-2">
+            <Link
+              href="/consistency"
+              className="surface-card group flex items-center justify-between gap-4 p-5 transition-colors hover:border-accent-indigo/30"
+            >
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-accent-indigo">
+                  Exclusive beta tool
+                </p>
+                <h2 className="mt-2 font-display text-base font-semibold text-white">
+                  Cross-document consistency check
+                </h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  Find contradictions before a regulator does.
+                </p>
+              </div>
+              <Link2 className="h-5 w-5 shrink-0 text-accent-indigo transition-transform group-hover:translate-x-1" aria-hidden="true" />
+            </Link>
+            <Link
+              href="/passport"
+              className="surface-card group flex items-center justify-between gap-4 p-5 transition-colors hover:border-accent/30"
+            >
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-accent">
+                  Verifiable credential
+                </p>
+                <h2 className="mt-2 font-display text-base font-semibold text-white">
+                  Compliance Passport
+                </h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  Turn your analysis into a shareable trust signal.
+                </p>
+              </div>
+              <BadgeCheck className="h-5 w-5 shrink-0 text-accent transition-transform group-hover:translate-x-1" aria-hidden="true" />
+            </Link>
+          </div>
+
+          <div className="mx-auto mt-8 max-w-5xl">
             <ComplianceDemo />
           </div>
         </div>

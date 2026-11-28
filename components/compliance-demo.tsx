@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import JSZip from "jszip";
-import { extractText, getDocumentProxy } from "unpdf";
+import { extractFileText } from "@/lib/read-file";
 import {
   AlertTriangle,
   ArrowRight,
@@ -169,32 +168,6 @@ function toMarkdown(report: Report): string {
   return lines.join("\n");
 }
 
-async function readFile(file: File): Promise<string> {
-  const extension = file.name.split(".").pop()?.toLowerCase();
-
-  if (extension === "pdf") {
-    const pdf = await getDocumentProxy(new Uint8Array(await file.arrayBuffer()));
-    const { text } = await extractText(pdf, { mergePages: true });
-    return Array.isArray(text) ? text.join("\n\n") : text;
-  }
-
-  if (extension === "docx") {
-    const zip = await JSZip.loadAsync(file);
-    const xml = await zip.file("word/document.xml")?.async("string");
-    if (!xml) throw new Error("No readable text was found in this document.");
-    const parsed = new DOMParser().parseFromString(xml, "application/xml");
-    return Array.from(parsed.getElementsByTagName("w:p"))
-      .map((paragraph) =>
-        Array.from(paragraph.getElementsByTagName("w:t"))
-          .map((node) => node.textContent ?? "")
-          .join(""),
-      )
-      .join("\n");
-  }
-
-  return file.text();
-}
-
 function FindingList({ items, empty }: { items: Finding[]; empty: string }) {
   if (items.length === 0) {
     return <p className="text-sm text-slate-500">{empty}</p>;
@@ -290,7 +263,7 @@ export function ComplianceDemo() {
     }
 
     try {
-      const content = (await readFile(file)).trim();
+      const content = (await extractFileText(file)).trim();
       if (content.length < 40) {
         setFileError("No readable text was found. Try a text-based PDF, DOCX, or TXT file.");
         return;
