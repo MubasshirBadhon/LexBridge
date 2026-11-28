@@ -12,7 +12,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { extractFileText } from "@/lib/read-file";
+import { ACCEPTED_FILES, extractFileText } from "@/lib/read-file";
 
 type Conflict = {
   title: string;
@@ -159,7 +159,7 @@ export function ConsistencyChecker() {
                     fileInputs.current[index] = element;
                   }}
                   type="file"
-                  accept=".pdf,.docx,.txt,.md,.csv,.json"
+                  accept={ACCEPTED_FILES}
                   className="hidden"
                   onChange={(event) => {
                     void handleFile(index, event.target.files?.[0]);

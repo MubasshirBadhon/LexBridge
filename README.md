@@ -11,6 +11,9 @@ A premium, responsive AI compliance copilot built by **Imagiverse IT** with Next
 - **Landing page** (`/`) — hero with an illustrative compliance dashboard, Features, Who it's for, How it works, and a final CTA.
 - **Public beta tool** (`/demo`) — paste text or attach a PDF/DOCX/TXT file, choose Fast (1 agent) or Deep (3 specialist agents + synthesis), and get a structured report covering GDPR, the EU AI Act, and India's DPDP Act.
 - **Ask LexBridge** — follow-up chat over the last report; report export as Markdown/JSON; local activity history and daily free-use counter.
+- **Multi-provider AI** — Groq → OpenRouter → Cerebras automatic failover using free, no-card API keys; all keys stay server-side.
+- **OCR for scanned files** — embedded text first, then OCR.space fallback for scanned PDFs and images.
+- **AI compliance visuals** — generate an abstract risk map from a report via Cloudflare Workers AI (Flux) with Pollinations fallback.
 - **Cross-document consistency check** (`/consistency`) — compares a contract, privacy policy, and AI system description against each other and surfaces contradictions with severity and framework tags.
 - **Compliance Passport** (`/passport`) — issue a signed, verifiable trust credential; `/passport/view` verifies the HMAC signature and renders the public passport. This is the defensible differentiator: a shareable trust signal for South Asian vendors selling into Europe.
 - **API routes** — `POST /api/analyze` (Fast/Deep), `POST /api/consistency`, `POST /api/chat`, and `POST /api/passport`. All model calls are server-side; `GROQ_API_KEY` never reaches the browser.
@@ -59,12 +62,15 @@ app/
   api/consistency/route.ts # Cross-document contradiction endpoint
   api/chat/route.ts   # Ask LexBridge follow-up endpoint
   api/passport/route.ts # Signed passport issuer
+  api/ocr/route.ts    # OCR.space proxy for scanned files
+  api/visual/route.ts # Compliance visual generation
   passport/view/page.tsx # Public verification page
   consistency/page.tsx # Cross-document checker page
   passport/page.tsx   # Passport issuer page
 lib/
-  groq.ts             # Shared model client with automatic fallback
-  read-file.ts        # Client-side PDF/DOCX/TXT extraction
+  groq.ts             # Multi-provider chat client with automatic failover
+  read-file.ts        # PDF/DOCX/TXT extraction + OCR fallback
+  passport.ts         # Passport signing and verification
   passport.ts         # Passport signing and verification
 components/
   brand.tsx           # Logo mark and wordmark (+ "A product by Imagiverse IT")
@@ -80,14 +86,20 @@ components/
 
 | Variable | Required | Description |
 | --- | --- | --- |
-| `GROQ_API_KEY` | Yes (for `/demo`) | Groq API key from [console.groq.com/keys](https://console.groq.com/keys). Used only on the server. |
-| `GROQ_MODEL` | No | Model override. Defaults to `openai/gpt-oss-120b` with `openai/gpt-oss-20b` as automatic fallback. |
+| `GROQ_API_KEY` | One provider required | Primary analysis provider. No card at [console.groq.com/keys](https://console.groq.com/keys). |
+| `OPENROUTER_API_KEY` / `OPENROUTER_MODEL` | No | First automatic fallback. Use a `:free` model slug. |
+| `CEREBRAS_API_KEY` / `CEREBRAS_MODEL` | No | Second automatic fallback. |
+| `OCR_SPACE_API_KEY` | No | Enables OCR for scanned PDFs/images via [OCR.space](https://ocr.space/ocrapi/freekey). |
+| `CF_ACCOUNT_ID` / `CF_API_TOKEN` | No | Cloudflare Workers AI credentials for compliance visuals (10,000 neurons/day free). |
+| `POLLINATIONS_API_KEY` | No | Alternate image provider used if Cloudflare is unavailable. |
 | `NEXT_PUBLIC_BETA_DAILY_LIMIT` | No | Per-browser free analyses per day (default `10`). |
 | `BETA_GLOBAL_DAILY_LIMIT` | No | Best-effort global daily cap per server instance (default `200`). |
 | `PASSPORT_SECRET` | Recommended | Secret used to HMAC-sign Compliance Passports. Set a long random value in production so links cannot be forged. |
 | `NEXT_PUBLIC_SITE_URL` | No | Canonical URL used for metadata. Defaults to `https://lexbridge.imagiverseit.com`. |
 
 Beta fair-use limits are best-effort: the browser counter can be cleared, and the server counters live in memory, so they reset when a serverless instance restarts. Use them to protect a free key, not as a billing system.
+
+Because this product handles contracts and personal data, prefer no-training providers (Groq, OpenRouter, Cerebras) for document analysis. Avoid sending customer documents to free tiers that train on prompts. Free tiers have no SLA — keep the fallback chain and fair-use limits in place.
 
 In Vercel, add `GROQ_API_KEY` under **Project → Settings → Environment Variables** and redeploy. Without it, the demo shows a clear configuration error instead of failing silently.
 

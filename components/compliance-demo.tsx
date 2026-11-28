@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { extractFileText } from "@/lib/read-file";
+import { ACCEPTED_FILES, extractFileText } from "@/lib/read-file";
 import {
   AlertTriangle,
   ArrowRight,
@@ -11,6 +11,7 @@ import {
   Download,
   FileText,
   History,
+  Image as ImageIcon,
   Lightbulb,
   ListChecks,
   Loader2,
@@ -141,6 +142,19 @@ function download(name: string, content: string, mime: string) {
   URL.revokeObjectURL(url);
 }
 
+function downloadImage(name: string, dataUrl: string) {
+  const [header, encoded] = dataUrl.split(",");
+  if (!encoded) return;
+  const mime = header?.match(/:(.*?);/)?.[1] ?? "image/jpeg";
+  const bytes = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0));
+  const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 function toMarkdown(report: Report): string {
   const lines = [
     "# LexBridge Compliance Report",
@@ -243,6 +257,9 @@ export function ComplianceDemo() {
   const [question, setQuestion] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
   const [chatError, setChatError] = useState("");
+  const [visual, setVisual] = useState<{ image: string; provider: string } | null>(null);
+  const [visualLoading, setVisualLoading] = useState(false);
+  const [visualError, setVisualError] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -285,6 +302,8 @@ export function ComplianceDemo() {
     setReport(null);
     setError("");
     setMessages([]);
+    setVisual(null);
+    setVisualError("");
   }
 
   async function analyze() {
@@ -316,6 +335,8 @@ export function ComplianceDemo() {
       setMessages([]);
       setQuestion("");
       setChatError("");
+      setVisual(null);
+      setVisualError("");
 
       const nextCount = readUsage().count + 1;
       writeUsage(nextCount);
@@ -351,6 +372,8 @@ export function ComplianceDemo() {
     setFileName("");
     setError("");
     setMessages([]);
+    setVisual(null);
+    setVisualError("");
   }
 
   async function ask() {
@@ -379,6 +402,34 @@ export function ComplianceDemo() {
       );
     } finally {
       setChatLoading(false);
+    }
+  }
+
+  async function generateVisual() {
+    if (!report || visualLoading) return;
+    setVisualLoading(true);
+    setVisualError("");
+    try {
+      const response = await fetch("/api/visual", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ report }),
+      });
+      const data = (await response.json()) as {
+        image?: string;
+        provider?: string;
+        error?: string;
+      };
+      if (!response.ok || !data.image) {
+        throw new Error(data.error || "The visual could not be generated.");
+      }
+      setVisual({ image: data.image, provider: data.provider ?? "AI provider" });
+    } catch (caught) {
+      setVisualError(
+        caught instanceof Error ? caught.message : "Please try again.",
+      );
+    } finally {
+      setVisualLoading(false);
     }
   }
 
@@ -475,12 +526,12 @@ export function ComplianceDemo() {
             Attach file
           </button>
           <span className="text-[11px] text-slate-500">
-            PDF, DOCX, TXT, MD, CSV or JSON · up to 5 MB
+            PDF, DOCX, TXT, images · scanned files use OCR · up to 5 MB
           </span>
           <input
             ref={fileInput}
             type="file"
-            accept=".pdf,.docx,.txt,.md,.markdown,.csv,.json,.log,.yaml,.yml"
+            accept={ACCEPTED_FILES}
             className="hidden"
             onChange={(event) => {
               void handleFile(event.target.files?.[0]);
@@ -800,6 +851,85 @@ export function ComplianceDemo() {
               </ul>
             )}
           </ResultCard>
+
+          <section className="surface-card overflow-hidden p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-accent-indigo/25 bg-accent-indigo/10 text-accent-indigo">
+                  <ImageIcon className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div>
+                  <h3 className="font-display text-base font-semibold text-white">
+                    Compliance visual
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    An AI-generated risk map based on this report
+                  </p>
+                </div>
+              </div>
+              {!visual && (
+                <button
+                  type="button"
+                  onClick={generateVisual}
+                  disabled={visualLoading}
+                  className="btn-secondary !px-3 !py-2 !text-xs disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {visualLoading ? (
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <ImageIcon className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  {visualLoading ? "Generating…" : "Generate visual"}
+                </button>
+              )}
+            </div>
+
+            {visualError && (
+              <p role="alert" className="mt-4 text-xs text-rose-300">
+                {visualError}
+              </p>
+            )}
+
+            {visual && (
+              <div className="mt-5 space-y-3">
+                <div className="relative h-56 overflow-hidden rounded-xl border border-white/10 sm:h-64">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={visual.image}
+                    alt="AI-generated compliance risk visual"
+                    className="h-full w-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-ink-950 via-ink-950/30 to-transparent" />
+                  <div className="absolute bottom-4 left-4 right-4 flex flex-wrap items-center gap-2">
+                    <span
+                      className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold ${riskStyles[report.riskLevel]}`}
+                    >
+                      {report.riskLevel} risk
+                    </span>
+                    {["GDPR", "EU AI Act", "DPDP Act"].map((framework) => (
+                      <span
+                        key={framework}
+                        className="rounded-full border border-white/15 bg-ink-950/70 px-2.5 py-1 text-[10px] text-slate-200 backdrop-blur"
+                      >
+                        {framework}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                  <span>Generated with {visual.provider} · Decorative risk map</span>
+                  <button
+                    type="button"
+                    onClick={() => downloadImage("lexbridge-visual.jpg", visual.image)}
+                    className="inline-flex items-center gap-1.5 text-accent hover:underline"
+                  >
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    Download image
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
 
           <section className="surface-card p-5 sm:p-6">
             <div className="flex items-center gap-2.5">
