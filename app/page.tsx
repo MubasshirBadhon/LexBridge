@@ -155,6 +155,10 @@ function DashboardPreview() {
       />
 
       <div className="surface-card relative overflow-hidden !shadow-glow">
+        <div
+          aria-hidden="true"
+          className="scan-line pointer-events-none absolute inset-x-0 z-20 h-px bg-gradient-to-r from-transparent via-accent to-transparent"
+        />
         <div className="flex items-center justify-between border-b border-white/[0.08] bg-white/[0.02] px-4 py-3">
           <div className="flex items-center gap-1.5" aria-hidden="true">
             <span className="h-2 w-2 rounded-full bg-rose-400/70" />
@@ -205,6 +209,7 @@ function DashboardPreview() {
                   cy="50"
                   r="42"
                   fill="none"
+                  className="score-ring"
                   stroke="url(#lexbridge-score)"
                   strokeWidth="8"
                   strokeLinecap="round"
@@ -257,7 +262,7 @@ function DashboardPreview() {
               <span className="shrink-0 text-[10px] font-medium text-amber-300">Review</span>
             </div>
             <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/5" aria-hidden="true">
-              <div className="h-full w-3/4 rounded-full bg-gradient-to-r from-accent-cyan to-accent-indigo" />
+              <div className="bar-grow h-full w-3/4 rounded-full bg-gradient-to-r from-accent-cyan to-accent-indigo" />
             </div>
             <p className="mt-2 text-[10px] leading-relaxed text-slate-500">
               Suggested safeguards mapped to GDPR Art. 46 and DPDP s.16.
@@ -363,12 +368,41 @@ export default function Home() {
           </div>
         </section>
 
+        <div className="relative border-y border-white/[0.06] bg-ink-900/50 py-4">
+          <div className="container-page flex items-center gap-5">
+            <span className="hidden shrink-0 text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500 sm:inline">
+              In the beta
+            </span>
+            <div className="relative flex-1 overflow-hidden [mask-image:linear-gradient(to_right,transparent,#000_6%,#000_94%,transparent)]">
+              <div className="marquee-track flex w-max items-center gap-6">
+                {[0, 1].map((copy) => (
+                  <div key={copy} className="flex items-center gap-6" aria-hidden={copy === 1}>
+                    {[
+                      "3 regimes, one workspace",
+                      "Cross-document contradiction detection",
+                      "Signed Compliance Passports",
+                      "Ask LexBridge anything",
+                      "Scanned PDF & image OCR",
+                      "Public beta · Free to try",
+                    ].map((item) => (
+                      <span key={item} className="inline-flex items-center gap-2 whitespace-nowrap text-xs text-slate-400">
+                        <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+                        {item}
+                      </span>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
         <section
           id="features"
           className="section-pad scroll-mt-24 border-t border-white/[0.05] bg-ink-900/40"
         >
           <div className="container-page">
-            <div className="mx-auto max-w-2xl text-center">
+            <div className="reveal mx-auto max-w-2xl text-center">
               <span className="eyebrow">What you get</span>
               <h2 className="heading-2 mt-4">
                 One copilot for every cross-border compliance question
@@ -380,10 +414,11 @@ export default function Home() {
             </div>
 
             <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {features.map(({ icon: Icon, title, description }) => (
+              {features.map(({ icon: Icon, title, description }, index) => (
                 <article
                   key={title}
-                  className="surface-card group p-6 transition duration-300 hover:-translate-y-1 hover:border-accent/25 hover:bg-white/[0.04]"
+                  className="surface-card float-card group p-6"
+                  style={{ animationDelay: `${index * 350}ms` }}
                 >
                   <div className="mb-5 inline-flex h-11 w-11 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-accent transition-colors group-hover:bg-accent/15">
                     <Icon className="h-5 w-5" aria-hidden="true" />
@@ -398,7 +433,7 @@ export default function Home() {
 
         <section id="audience" className="section-pad scroll-mt-24 border-t border-white/[0.05]">
           <div className="container-page">
-            <div className="mx-auto max-w-2xl text-center">
+            <div className="reveal mx-auto max-w-2xl text-center">
               <span className="eyebrow">Who it&apos;s for</span>
               <h2 className="heading-2 mt-4">Built for both sides of the bridge</h2>
               <p className="mt-4 text-base leading-relaxed text-slate-400">
@@ -408,8 +443,12 @@ export default function Home() {
             </div>
 
             <div className="mt-12 grid gap-5 lg:grid-cols-2">
-              {audiences.map(({ icon: Icon, eyebrow, title, description, points, accent }) => (
-                <article key={eyebrow} className="surface-card relative overflow-hidden p-7 sm:p-8">
+              {audiences.map(({ icon: Icon, eyebrow, title, description, points, accent }, index) => (
+                <article
+                  key={eyebrow}
+                  className="surface-card float-card relative overflow-hidden p-7 sm:p-8"
+                  style={{ animationDelay: `${index * 700}ms` }}
+                >
                   <div
                     aria-hidden="true"
                     className={`absolute -right-16 -top-16 h-48 w-48 rounded-full blur-3xl ${
@@ -469,7 +508,7 @@ export default function Home() {
           className="section-pad scroll-mt-24 border-t border-white/[0.05] bg-ink-900/40"
         >
           <div className="container-page">
-            <div className="mx-auto max-w-2xl text-center">
+            <div className="reveal mx-auto max-w-2xl text-center">
               <span className="eyebrow">How it works</span>
               <h2 className="heading-2 mt-4">From document to decision in three steps</h2>
               <p className="mt-4 text-base leading-relaxed text-slate-400">

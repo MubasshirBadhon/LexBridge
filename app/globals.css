@@ -15,6 +15,7 @@
 
   html {
     @apply scroll-smooth;
+    scroll-padding-top: 6rem;
   }
 
   body {
@@ -53,6 +54,8 @@
 
   .text-gradient {
     @apply bg-gradient-to-r from-accent-cyan via-accent to-accent-indigo bg-clip-text text-transparent;
+    background-size: 200% auto;
+    animation: gradient-shift 8s ease-in-out infinite;
   }
 
   .btn-primary {
@@ -117,6 +120,24 @@
   .glass-pill {
     @apply inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-xs font-medium text-slate-200 backdrop-blur-xl;
   }
+
+  .float-card {
+    animation: card-float 8s ease-in-out infinite;
+    will-change: transform;
+  }
+
+  .float-card:hover {
+    animation-play-state: paused;
+    transform: translateY(-7px) scale(1.01);
+    border-color: rgba(56, 189, 248, 0.3);
+    background-color: rgba(255, 255, 255, 0.055);
+  }
+
+  .reveal {
+    animation: reveal-up 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 28%;
+  }
 }
 
 @layer utilities {
@@ -140,6 +161,98 @@
 
   .glow-text {
     text-shadow: 0 0 30px rgba(56, 189, 248, 0.35);
+  }
+
+  .scan-line {
+    animation: scan-sweep 4.5s ease-in-out infinite;
+  }
+
+  .score-ring {
+    animation: score-draw 1.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .bar-grow {
+    transform-origin: left;
+    animation: bar-grow 1.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .marquee-track {
+    animation: marquee 42s linear infinite;
+  }
+}
+
+@keyframes gradient-shift {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes card-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes reveal-up {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scan-sweep {
+  0% {
+    top: 0%;
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.9;
+  }
+  88% {
+    opacity: 0.9;
+  }
+  100% {
+    top: 100%;
+    opacity: 0;
+  }
+}
+
+@keyframes score-draw {
+  from {
+    stroke-dashoffset: 264;
+  }
+  to {
+    stroke-dashoffset: 21;
+  }
+}
+
+@keyframes bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
   }
 }
 
