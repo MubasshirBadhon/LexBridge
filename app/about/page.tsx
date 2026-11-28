@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowUpRight, Globe2, ScanSearch, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowUpRight, Globe2, Mail, Phone, ScanSearch, ShieldCheck, Sparkles } from "lucide-react";
 import { Navbar } from "@/components/navbar";
 import { SiteFooter } from "@/components/site-footer";
 import { ContactForm } from "@/components/contact-form";
@@ -109,6 +109,30 @@ export default function AboutPage() {
             </p>
             <div className="mt-8">
               <ContactForm />
+            </div>
+
+            <div className="glass-panel mt-8 flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-accent">
+                  Direct contact
+                </p>
+                <p className="mt-2 text-sm font-semibold text-white">
+                  Mustofa Mubasshir Badhon
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Developer · LexBridge by Imagiverse IT
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <a href="mailto:mubasshir@duck.com" className="btn-secondary !px-3 !py-2 !text-xs">
+                  <Mail className="h-4 w-4" aria-hidden="true" />
+                  Email
+                </a>
+                <a href="tel:+8801815759982" className="btn-secondary !px-3 !py-2 !text-xs">
+                  <Phone className="h-4 w-4" aria-hidden="true" />
+                  Call / WhatsApp
+                </a>
+              </div>
             </div>
           </section>
 

@@ -447,7 +447,7 @@ export function ComplianceDemo() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
-        <span className="rounded-full border border-accent/20 bg-accent/[0.07] px-3 py-1.5 font-medium text-accent">
+        <span className="glass-pill text-accent">
           Live beta · A product by Imagiverse IT
         </span>
         {frameworks.map((framework) => (

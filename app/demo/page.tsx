@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BadgeCheck, Link2 } from "lucide-react";
+import { BadgeCheck, Link2, Mail } from "lucide-react";
 import { Navbar } from "@/components/navbar";
 import { ComplianceDemo } from "@/components/compliance-demo";
 import { SiteFooter } from "@/components/site-footer";
@@ -37,6 +37,10 @@ export default function DemoPage() {
               against GDPR, the EU AI Act, and India’s DPDP Act — then gives you
               a clear, structured report. Free during beta.
             </p>
+            <Link href="/about#contact" className="glass-pill animate-float-slow mt-6 !text-slate-200">
+              <Mail className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+              Questions? Talk to the developer
+            </Link>
           </div>
 
           <div className="mx-auto mt-10 grid max-w-5xl gap-3 sm:grid-cols-2">

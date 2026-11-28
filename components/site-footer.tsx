@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Mail, Phone } from "lucide-react";
 import { Brand } from "./brand";
 
 const columns = [
@@ -18,7 +19,7 @@ const columns = [
     title: "Company",
     links: [
       { href: "/about", label: "About LexBridge" },
-      { href: "/about", label: "Imagiverse IT" },
+      { href: "/about#contact", label: "Imagiverse IT" },
       { href: "/demo", label: "Beta access" },
       { href: "/about#contact", label: "Contact" },
     ],
@@ -35,9 +36,9 @@ const columns = [
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-white/[0.06] bg-ink-950">
+    <footer className="border-t border-white/10 bg-ink-950/70 backdrop-blur-2xl">
       <div className="container-page py-14">
-        <div className="grid gap-10 lg:grid-cols-[1.4fr_2fr]">
+        <div className="grid gap-10 lg:grid-cols-[1.3fr_2.7fr]">
           <div className="max-w-sm">
             <Brand />
             <p className="mt-5 text-sm leading-relaxed text-slate-400">
@@ -72,7 +73,31 @@ export function SiteFooter() {
           </div>
         </div>
 
-        <div className="mt-12 flex flex-col gap-3 border-t border-white/[0.06] pt-6 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+        <div className="glass-panel mt-12 flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent">
+              Talk to the developer
+            </p>
+            <p className="mt-2 font-display text-lg font-semibold text-white">
+              Mustofa Mubasshir Badhon
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              Builder of LexBridge · Imagiverse IT
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <a href="mailto:mubasshir@duck.com" className="btn-secondary !px-4 !py-2.5 !text-xs">
+              <Mail className="h-4 w-4" aria-hidden="true" />
+              mubasshir@duck.com
+            </a>
+            <a href="tel:+8801815759982" className="btn-secondary !px-4 !py-2.5 !text-xs">
+              <Phone className="h-4 w-4" aria-hidden="true" />
+              +880 1815 759982
+            </a>
+          </div>
+        </div>
+
+        <div className="mt-10 flex flex-col gap-3 border-t border-white/[0.06] pt-6 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
           <span>
             © {new Date().getFullYear()} LexBridge · A product by Imagiverse IT.
             All rights reserved.

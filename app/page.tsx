@@ -11,6 +11,7 @@ import {
   FileText,
   Globe2,
   Landmark,
+  Mail,
   ScanSearch,
   ShieldCheck,
   Sparkles,
@@ -274,6 +275,14 @@ function DashboardPreview() {
         <CheckCircle2 className="h-4 w-4 text-emerald-400" aria-hidden="true" />
         3 regimes, one view
       </div>
+
+      <Link
+        href="/about#contact"
+        className="glass-pill animate-float-slow absolute -bottom-16 right-2 hidden text-[11px] text-slate-200 transition-colors hover:text-white lg:inline-flex [animation-delay:1.2s]"
+      >
+        <Mail className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+        Talk to the developer
+      </Link>
     </div>
   );
 }
@@ -297,7 +306,7 @@ export default function Home() {
 
           <div className="container-page relative grid items-center gap-16 lg:grid-cols-[1.05fr_0.95fr] lg:gap-12">
             <div className="max-w-2xl animate-fade-up">
-              <span className="inline-flex flex-wrap items-center gap-2 rounded-full border border-accent/20 bg-accent/[0.07] px-3 py-1.5 text-xs font-medium text-accent">
+              <span className="glass-pill flex-wrap text-xs text-accent">
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                 Public Beta
                 <span className="text-slate-600">·</span>
@@ -341,7 +350,7 @@ export default function Home() {
           </div>
 
           <div className="container-page relative mt-16">
-            <div className="grid gap-4 border-t border-white/[0.06] pt-8 sm:grid-cols-3">
+            <div className="glass-panel grid gap-5 p-5 sm:grid-cols-3 sm:gap-4 sm:p-6">
               {proofPoints.map((point) => (
                 <div key={point.label} className="flex items-baseline gap-3">
                   <span className="font-display text-2xl font-bold text-white">

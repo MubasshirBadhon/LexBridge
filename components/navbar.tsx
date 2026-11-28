@@ -18,7 +18,7 @@ export function Navbar() {
   const [open, setOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-white/[0.06] bg-ink-950/80 backdrop-blur-xl">
+    <header className="sticky top-0 z-50 border-b border-white/10 bg-ink-950/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_18px_45px_-35px_rgba(0,0,0,0.9)] backdrop-blur-2xl supports-[backdrop-filter]:bg-ink-950/45">
       <div className="container-page flex h-16 items-center justify-between gap-6 md:h-20">
         <div className="flex items-center gap-2">
           <Brand />
@@ -63,7 +63,7 @@ export function Navbar() {
       {open && (
         <div
           id="mobile-menu"
-          className="border-t border-white/[0.06] bg-ink-900/95 px-5 py-4 backdrop-blur-xl sm:px-8 md:hidden"
+          className="border-t border-white/10 bg-ink-900/70 px-5 py-4 backdrop-blur-2xl sm:px-8 md:hidden"
         >
           <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
             {links.map((link) => (

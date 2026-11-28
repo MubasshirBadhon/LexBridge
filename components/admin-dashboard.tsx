@@ -250,6 +250,10 @@ export function AdminDashboard() {
             Sign in
           </button>
         </form>
+        <a href="mailto:mubasshir@duck.com" className="glass-pill mt-6 !text-slate-300">
+          <Mail className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+          Access help: mubasshir@duck.com
+        </a>
       </div>
     );
   }
