@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { AnalysisError, callText, hasApiKey } from "@/lib/groq";
+import { logEvent, requestContext } from "@/lib/admin-store";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -41,7 +42,7 @@ export async function POST(request: Request) {
     );
   }
 
-  if (!hasApiKey()) {
+  if (!(await hasApiKey())) {
     return NextResponse.json(
       { error: "AI analysis is not configured yet. Please contact support." },
       { status: 500 },
@@ -56,14 +57,25 @@ export async function POST(request: Request) {
       },
     ]);
 
+    await logEvent({
+      ...requestContext(request),
+      action: "chat",
+      status: 200,
+      detail: question.slice(0, 160),
+    });
     return NextResponse.json({ answer: answer.trim() });
   } catch (error) {
-    if (error instanceof AnalysisError) {
-      return NextResponse.json({ error: error.message }, { status: error.status });
-    }
-    return NextResponse.json(
-      { error: "The question could not be answered. Please try again." },
-      { status: 500 },
-    );
+    const message =
+      error instanceof AnalysisError
+        ? error.message
+        : "The question could not be answered. Please try again.";
+    const status = error instanceof AnalysisError ? error.status : 500;
+    await logEvent({
+      ...requestContext(request),
+      action: "chat",
+      status,
+      detail: `Failed question: ${question.slice(0, 120)}`,
+    });
+    return NextResponse.json({ error: message }, { status });
   }
 }

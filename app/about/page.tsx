@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowUpRight, Globe2, ScanSearch, ShieldCheck, Sparkles } from "lucide-react";
 import { Navbar } from "@/components/navbar";
 import { SiteFooter } from "@/components/site-footer";
+import { ContactForm } from "@/components/contact-form";
 
 export const metadata: Metadata = {
   title: "About | LexBridge",
@@ -97,6 +98,19 @@ export default function AboutPage() {
               </p>
             </div>
           </div>
+
+          <section id="contact" className="mx-auto mt-16 max-w-4xl scroll-mt-24 rounded-3xl border border-white/[0.06] bg-white/[0.02] p-7 sm:p-10">
+            <span className="eyebrow">Talk to us</span>
+            <h2 className="mt-4 font-display text-2xl font-semibold text-white">
+              Building something across South Asia and Europe?
+            </h2>
+            <p className="mt-3 max-w-xl text-sm leading-relaxed text-slate-400">
+              Tell us what you&apos;re working on. Messages go straight to the LexBridge team at Imagiverse IT.
+            </p>
+            <div className="mt-8">
+              <ContactForm />
+            </div>
+          </section>
 
           <div className="mx-auto mt-16 max-w-3xl text-center">
             <span className="inline-flex items-center gap-2 rounded-full border border-accent/20 bg-accent/[0.07] px-3 py-1.5 text-xs font-medium text-accent">

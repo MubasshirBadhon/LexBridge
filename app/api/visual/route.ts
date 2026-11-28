@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { effectiveKey, logEvent, requestContext } from "@/lib/admin-store";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -50,8 +51,8 @@ export async function POST(request: Request) {
   }
 
   const prompt = buildPrompt(report);
-  const account = process.env.CF_ACCOUNT_ID;
-  const token = process.env.CF_API_TOKEN;
+  const account = await effectiveKey("CF_ACCOUNT_ID");
+  const token = await effectiveKey("CF_API_TOKEN");
 
   if (account && token) {
     try {
@@ -80,6 +81,12 @@ export async function POST(request: Request) {
       };
 
       if (response.ok && data?.result?.image) {
+        await logEvent({
+          ...requestContext(request),
+          action: "visual",
+          status: 200,
+          detail: "Generated compliance visual via Cloudflare Workers AI",
+        });
         return NextResponse.json({
           image: `data:image/jpeg;base64,${data.result.image}`,
           provider: "Cloudflare Workers AI",
@@ -90,13 +97,19 @@ export async function POST(request: Request) {
     }
   }
 
-  const pollinationsKey = process.env.POLLINATIONS_API_KEY;
+  const pollinationsKey = await effectiveKey("POLLINATIONS_API_KEY");
   if (pollinationsKey) {
     try {
       const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=1024&height=1024&nologo=true&key=${encodeURIComponent(pollinationsKey)}`;
       const response = await fetch(url, { signal: AbortSignal.timeout(55_000) });
       if (response.ok) {
         const buffer = await response.arrayBuffer();
+        await logEvent({
+          ...requestContext(request),
+          action: "visual",
+          status: 200,
+          detail: "Generated compliance visual via Pollinations",
+        });
         return NextResponse.json({
           image: `data:image/jpeg;base64,${Buffer.from(buffer).toString("base64")}`,
           provider: "Pollinations",

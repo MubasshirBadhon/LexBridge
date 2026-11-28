@@ -20,6 +20,7 @@ const columns = [
       { href: "/about", label: "About LexBridge" },
       { href: "/about", label: "Imagiverse IT" },
       { href: "/demo", label: "Beta access" },
+      { href: "/about#contact", label: "Contact" },
     ],
   },
   {

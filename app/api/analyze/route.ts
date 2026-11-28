@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { AnalysisError, callJson, hasApiKey, type ChatMessage } from "@/lib/groq";
+import { logEvent, requestContext } from "@/lib/admin-store";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -364,7 +365,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: limitMessage }, { status: 429 });
   }
 
-  if (!hasApiKey()) {
+  if (!(await hasApiKey())) {
     return NextResponse.json(
       { error: "AI analysis is not configured yet. Please contact support." },
       { status: 500 },
@@ -388,17 +389,30 @@ export async function POST(request: Request) {
       report = await fastAnalysis(text);
     }
   } catch (error) {
-    if (error instanceof AnalysisError) {
-      return NextResponse.json({ error: error.message }, { status: error.status });
-    }
-    return NextResponse.json(
-      { error: "Something went wrong while analyzing the document." },
-      { status: 500 },
-    );
+    const message =
+      error instanceof AnalysisError
+        ? error.message
+        : "Something went wrong while analyzing the document.";
+    const status = error instanceof AnalysisError ? error.status : 500;
+    await logEvent({
+      ...requestContext(request),
+      action: "analyze",
+      status,
+      detail: `Failed ${mode} analysis: ${message.slice(0, 120)}`,
+    });
+    return NextResponse.json({ error: message }, { status });
   }
 
+  const normalized = normalizeReport(report);
+  await logEvent({
+    ...requestContext(request),
+    action: "analyze",
+    status: 200,
+    detail: `${mode} · ${agentCount} agent(s) · ${normalized.riskLevel} risk · ${text.slice(0, 70)}`,
+  });
+
   return NextResponse.json({
-    report: normalizeReport(report),
+    report: normalized,
     mode,
     agentCount,
   });

@@ -1,6 +1,8 @@
 // Provider-agnostic AI client. The original Groq-only module now tries several
 // free, no-card OpenAI-compatible providers in order and falls back automatically.
 
+import { readState } from "./admin-store";
+
 type Provider = {
   name: string;
   endpoint: string;
@@ -25,12 +27,14 @@ export class AnalysisError extends Error {
   }
 }
 
-function getProviders(): Provider[] {
+async function getProviders(): Promise<Provider[]> {
+  const state = await readState();
+  const pick = (name: string) => state.keys[name] || process.env[name] || "";
   const configured: Provider[] = [
     {
       name: "Groq",
       endpoint: "https://api.groq.com/openai/v1/chat/completions",
-      key: process.env.GROQ_API_KEY || "",
+      key: pick("GROQ_API_KEY"),
       model: process.env.GROQ_MODEL || "openai/gpt-oss-120b",
       strictSchema: true,
       extras: { reasoning_effort: "low", include_reasoning: false },
@@ -38,7 +42,7 @@ function getProviders(): Provider[] {
     {
       name: "OpenRouter",
       endpoint: "https://openrouter.ai/api/v1/chat/completions",
-      key: process.env.OPENROUTER_API_KEY || "",
+      key: pick("OPENROUTER_API_KEY"),
       model: process.env.OPENROUTER_MODEL || "openai/gpt-oss-120b:free",
       strictSchema: false,
       extras: {},
@@ -46,7 +50,7 @@ function getProviders(): Provider[] {
     {
       name: "Cerebras",
       endpoint: "https://api.cerebras.ai/v1/chat/completions",
-      key: process.env.CEREBRAS_API_KEY || "",
+      key: pick("CEREBRAS_API_KEY"),
       model: process.env.CEREBRAS_MODEL || "gpt-oss-120b",
       strictSchema: false,
       extras: {},
@@ -157,7 +161,7 @@ async function complete(
   messages: ChatMessage[],
   options: CompletionOptions = {},
 ): Promise<string> {
-  const providers = getProviders();
+  const providers = await getProviders();
   if (providers.length === 0) {
     throw new AnalysisError(
       "AI analysis is not configured yet. Please contact support.",
@@ -216,6 +220,12 @@ export async function callText(messages: ChatMessage[]): Promise<string> {
   return complete(messages, { maxTokens: 1200 });
 }
 
-export function hasApiKey(): boolean {
-  return getProviders().length > 0;
+export async function hasApiKey(): Promise<boolean> {
+  const state = await readState();
+  const configured = (name: string) => state.keys[name] || process.env[name] || "";
+  return Boolean(
+    configured("GROQ_API_KEY") ||
+      configured("OPENROUTER_API_KEY") ||
+      configured("CEREBRAS_API_KEY"),
+  );
 }

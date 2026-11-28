@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { AnalysisError, callJson, hasApiKey } from "@/lib/groq";
+import { logEvent, requestContext } from "@/lib/admin-store";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -109,7 +110,7 @@ export async function POST(request: Request) {
     );
   }
 
-  if (!hasApiKey()) {
+  if (!(await hasApiKey())) {
     return NextResponse.json(
       { error: "AI analysis is not configured yet. Please contact support." },
       { status: 500 },
@@ -130,14 +131,25 @@ export async function POST(request: Request) {
       "lexbridge_consistency_check",
     );
 
+    await logEvent({
+      ...requestContext(request),
+      action: "consistency",
+      status: 200,
+      detail: `Compared ${usable.length} documents`,
+    });
     return NextResponse.json({ result });
   } catch (error) {
-    if (error instanceof AnalysisError) {
-      return NextResponse.json({ error: error.message }, { status: error.status });
-    }
-    return NextResponse.json(
-      { error: "The consistency check could not be completed." },
-      { status: 500 },
-    );
+    const message =
+      error instanceof AnalysisError
+        ? error.message
+        : "The consistency check could not be completed.";
+    const status = error instanceof AnalysisError ? error.status : 500;
+    await logEvent({
+      ...requestContext(request),
+      action: "consistency",
+      status,
+      detail: `Failed check: ${message.slice(0, 120)}`,
+    });
+    return NextResponse.json({ error: message }, { status });
   }
 }

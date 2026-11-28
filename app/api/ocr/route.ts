@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { logEvent, requestContext } from "@/lib/admin-store";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -71,6 +72,12 @@ export async function POST(request: Request) {
       );
     }
 
+    await logEvent({
+      ...requestContext(request),
+      action: "ocr",
+      status: 200,
+      detail: `Read ${text.length} characters from ${file.name || "upload"}`,
+    });
     return NextResponse.json({ text });
   } catch {
     return NextResponse.json(

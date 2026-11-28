@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { logEvent, requestContext } from "@/lib/admin-store";
 import {
   calculateScore,
   passportId,
@@ -87,6 +88,13 @@ export async function POST(request: Request) {
 
   const id = passportId(core);
   const signed = signPassport({ ...core, id });
+
+  await logEvent({
+    ...requestContext(request),
+    action: "passport.issued",
+    status: 200,
+    detail: `${company} · ${riskLevel} · score ${core.score}`,
+  });
 
   return NextResponse.json({
     id,
